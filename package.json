@@ -155,11 +155,15 @@
       "output": []
     },
     "lint": {
-      "command": "biome check src test",
+      "command": "biome check .",
       "files": [
         "src/**/*.ts",
         "test/**/*.ts",
-        "messages/**",
+        "scripts/**",
+        ".github/**/*.yml",
+        "*.json",
+        "*.config.ts",
+        "*.cjs",
         "biome.json",
         "**/tsconfig.json"
       ],

@@ -1,3 +1,3 @@
 module.exports = {
-  '**/*.{ts,js}': ['npx @biomejs/biome check --error-on-warnings --write'],
+  '**/*.{ts,js,mjs,cjs,json,yml}': ['npx @biomejs/biome check --error-on-warnings --no-errors-on-unmatched --write'],
 };
