@@ -5,22 +5,21 @@ import { coverageDiagram, diagramGraphFromMetadata, type FlowDiagramGraph } from
 const to = (targetReference: string) => ({ targetReference });
 
 describe('diagramGraphFromMetadata', () => {
-  it('reads each element and the connectors between them, with their labels', () => {
+  it('reads each element and the connectors between them, with their labels, and where paths end', () => {
     const graph = diagramGraphFromMetadata({
+      processType: 'AutoLaunchedFlow',
       start: {
         connector: to('Get'),
         scheduledPaths: [{ name: 'Later', label: 'One day later', connector: to('Wait_1') }, { name: 'Nowhere' }],
       },
-      recordLookups: [{ name: 'Get', label: 'Get Items', connector: to('Check'), faultConnector: to('Log') }],
+      recordLookups: [{ name: 'Get', label: 'Get Items', connector: to('Check'), faultConnector: to('END_ELEMENT_1') }],
       decisions: [
         {
           name: 'Check',
           label: 'Any items?',
-          rules: [
-            { name: 'Yes', label: 'Has items', connector: to('Each') },
-            { name: 'Unlabeled', connector: to('Log') },
-          ],
+          rules: [{ name: 'Yes', label: 'Has items', connector: to('Each') }, { name: 'Unlabeled' }],
           defaultConnector: to('END_ELEMENT_1'),
+          defaultConnectorLabel: 'No items',
         },
       ],
       loops: [{ name: 'Each', label: 'Each item', nextValueConnector: to('Log'), noMoreValuesConnector: to('Save') }],
@@ -49,16 +48,19 @@ describe('diagramGraphFromMetadata', () => {
     expect(graph.edges).toEqual([
       { from: 'Log', to: 'Each' },
       { from: 'Check', to: 'Each', label: 'Has items' },
-      { from: 'Check', to: 'Log', label: 'Unlabeled' },
+      { from: 'Check', to: 'END', label: 'Unlabeled' },
+      { from: 'Check', to: 'END', label: 'No items' },
       { from: 'Each', to: 'Log', label: 'For each item' },
       { from: 'Each', to: 'Save', label: 'After last item' },
       { from: 'Get', to: 'Check' },
-      { from: 'Get', to: 'Log', label: 'Fault', fault: true },
+      { from: 'Get', to: 'END', label: 'Fault', fault: true },
+      { from: 'Save', to: 'END' },
       { from: 'Wait_1', to: 'Save', label: 'Ready' },
       { from: 'Wait_1', to: 'Save', label: 'Timed out' },
       { from: 'START', to: 'Get' },
       { from: 'START', to: 'Wait_1', label: 'One day later' },
     ]);
+    expect(graph.trigger).toBe('Autolaunched');
   });
 
   it('reads one-entry lists given as objects, and older Flows that name their first element', () => {
@@ -68,9 +70,33 @@ describe('diagramGraphFromMetadata', () => {
     });
     expect(graph).toEqual({
       nodes: [{ name: 'Only', label: 'Only one', type: 'Assignment' }],
-      edges: [{ from: 'START', to: 'Only' }],
+      edges: [
+        { from: 'Only', to: 'END' },
+        { from: 'START', to: 'Only' },
+      ],
     });
     expect(diagramGraphFromMetadata(undefined)).toEqual({ nodes: [], edges: [] });
+  });
+
+  it('says what starts the Flow', () => {
+    const trigger = (start: Record<string, unknown>, processType = 'AutoLaunchedFlow') =>
+      diagramGraphFromMetadata({ processType, start }).trigger;
+    expect(trigger({ triggerType: 'RecordBeforeSave', recordTriggerType: 'CreateAndUpdate', object: 'Case' })).toBe(
+      'Case created or updated, before save',
+    );
+    expect(trigger({ triggerType: 'RecordAfterSave', recordTriggerType: 'Create', object: 'Case' })).toBe(
+      'Case created, after save',
+    );
+    expect(trigger({ triggerType: 'RecordBeforeDelete', recordTriggerType: 'Delete', object: 'Case' })).toBe(
+      'Case deleted, before delete',
+    );
+    expect(trigger({ triggerType: 'RecordAfterSave' })).toBe('Record saved, after save');
+    expect(trigger({ triggerType: 'Scheduled', object: 'Case' })).toBe('Scheduled, for Case records');
+    expect(trigger({ triggerType: 'Scheduled' })).toBe('Scheduled');
+    expect(trigger({ triggerType: 'PlatformEvent', object: 'Order_Event__e' })).toBe('Platform event Order_Event__e');
+    expect(trigger({ triggerType: 'PlatformEvent' })).toBe('Platform event');
+    expect(trigger({}, 'Workflow')).toBe('Workflow');
+    expect(diagramGraphFromMetadata({}).trigger).toBeUndefined();
   });
 });
 
@@ -84,23 +110,37 @@ describe('coverageDiagram', () => {
     edges: [
       { from: 'START', to: 'end' },
       { from: 'end', to: 'Each', label: 'Yes "really"' },
+      { from: 'end', to: 'END', label: 'No' },
       { from: 'Each', to: 'Save' },
       { from: 'Save', to: 'end', label: 'Fault', fault: true },
+      { from: 'Save', to: 'END' },
     ],
+    trigger: 'Case <new>',
   };
 
-  it('marks each element as run by a test or not, by icon and by color', () => {
+  it('marks each element as run by a test or not, by icon and by color, with an end for each path that ends', () => {
     expect(coverageDiagram(graph, ['END', 'save'])).toBe(`flowchart TD
-  start(["Start"])
+  start(["Start<br/>Case #lt;new#gt;"])
   e0{"✅ Decision<br/>Is it #quot;big#quot; #lt;yes#gt;?"}:::covered
   e1{{"❌ Loop<br/>Each"}}:::uncovered
   e2["✅ Update Records<br/>Save"]:::covered
   start --> e0
   e0 -->|"Yes #quot;really#quot;"| e1
+  stop0(("End")):::stop
+  e0 -->|"No"| stop0
   e1 --> e2
   e2 -.->|"Fault"| e0
+  stop1(("End")):::stop
+  e2 --> stop1
   classDef covered fill:#dafbe1,stroke:#1a7f37,color:#1f2328
-  classDef uncovered fill:#ffebe9,stroke:#cf222e,color:#1f2328,stroke-dasharray:5 3`);
+  classDef uncovered fill:#ffebe9,stroke:#cf222e,color:#1f2328,stroke-dasharray:5 3
+  classDef stop fill:#eaeef2,stroke:#59636e,color:#1f2328`);
+  });
+
+  it('leaves out the trigger and the end style when there are none', () => {
+    const diagram = coverageDiagram({ nodes: graph.nodes, edges: [{ from: 'START', to: 'end' }] }, []);
+    expect(diagram).toContain('  start(["Start"])');
+    expect(diagram).not.toContain('classDef stop');
   });
 
   it('draws nothing for a Flow without elements or with too many', () => {

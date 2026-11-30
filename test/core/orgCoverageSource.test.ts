@@ -421,7 +421,10 @@ describe('OrgCoverageSource.getFlowDiagramGraph', () => {
     await source.getFlowFingerprint(A);
     expect(await source.getFlowDiagramGraph(A)).toEqual({
       nodes: [{ name: 'D', label: 'Decide', type: 'Decision' }],
-      edges: [{ from: 'START', to: 'D' }],
+      edges: [
+        { from: 'D', to: 'END', label: 'Default Outcome' },
+        { from: 'START', to: 'D' },
+      ],
     });
     expect(calls).toHaveLength(1);
     expect(await new OrgCoverageSource(fakeQuery({ Flow: [] }).query).getFlowDiagramGraph(A)).toBeUndefined();
