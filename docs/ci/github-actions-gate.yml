@@ -1,0 +1,80 @@
+# Example: require Apex test coverage for every Flow a pull request changes.
+#
+# Copy to .github/workflows/flow-coverage-gate.yml in your Salesforce DX repository.
+#
+# Setup:
+#   1. Create a sandbox (or use a scratch org) that this workflow can deploy to.
+#   2. Get its auth URL with `sf org display --target-org <alias> --verbose --json` (result.sfdxAuthUrl)
+#      and save it as the repository secret SFDX_AUTH_URL_CI.
+#   3. Adjust the deploy step to match your project (source directory, test level).
+#
+# Order matters: deploy the branch, run Apex tests with --code-coverage, then run the gate.
+# The gate reads coverage from the org, so running it before the tests checks the previous run.
+name: Flow coverage gate
+
+on:
+  pull_request:
+    paths:
+      - "force-app/**"
+
+permissions:
+  contents: read
+
+# Pull requests share one sandbox. Run them one at a time so one branch's deploy
+# doesn't replace another's while its tests or gate are running.
+concurrency:
+  group: flow-coverage-ci-sandbox
+  cancel-in-progress: false
+
+env:
+  FLOWCOV_VERSION: 0.11.0 # x-release-please-version
+  SF_DISABLE_TELEMETRY: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # The gate diffs against the merge base with the target branch, so it needs full history.
+          # With the default shallow clone it can't find origin/<base branch>.
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+
+      - name: Install Salesforce CLI and sf-flow-coverage
+        run: |
+          npm install --global @salesforce/cli
+          # The plugin isn't signed, so `sf plugins install` asks for confirmation.
+          echo 'y' | sf plugins install "sf-flow-coverage@${FLOWCOV_VERSION}"
+
+      - name: Log in to the CI sandbox
+        env:
+          SFDX_AUTH_URL: ${{ secrets.SFDX_AUTH_URL_CI }}
+        run: |
+          echo "$SFDX_AUTH_URL" > auth-url.txt
+          sf org login sfdx-url --sfdx-url-file auth-url.txt --alias ci-sandbox
+          rm auth-url.txt
+
+      - name: Deploy the branch
+        run: sf project deploy start --source-dir force-app --target-org ci-sandbox --wait 60
+
+      - name: Run Apex tests
+        # --code-coverage is required: without it Salesforce records no Flow coverage.
+        # A check-only deploy (`sf project deploy validate`) doesn't record it either.
+        run: >-
+          sf apex run test --test-level RunLocalTests --code-coverage
+          --target-org ci-sandbox --wait 60
+
+      - name: Check coverage of changed Flows
+        # Exits with code 1 when a changed Flow has no Apex test, which fails the job.
+        # The Markdown report goes to the job summary either way.
+        run: >-
+          sf flowcov gate --target-org ci-sandbox
+          --from "origin/${{ github.base_ref }}" --to HEAD
+          --output-format markdown >> "$GITHUB_STEP_SUMMARY"
