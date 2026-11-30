@@ -6,7 +6,7 @@ Require Apex test coverage for every Flow a pull request changes.
 
 Salesforce only checks that the org-wide total stays at or above 75%, so a single Flow with no tests can still be deployed as active. This gate checks each changed Flow on its own: every active autolaunched Flow or process changed between --from and --to must be run by at least one Apex test, and optionally reach a minimum element coverage.
 
-Coverage is read from FlowTestCoverage in the target org. Deploy the branch to the target org and run Apex tests there with `sf apex run test --code-coverage` before running the gate. Without `--code-coverage`, Salesforce records no Flow coverage. When no Flow in the org has any coverage recorded, the command warns that the tests most likely ran without `--code-coverage`. Inactive Flows and other process types that don't count toward deploy-as-active are skipped. A changed active screen Flow gets the result REVIEW: screen Flows don't count, and Apex tests can't run a Flow with screens, so it needs testing by hand. REVIEW doesn't fail the gate.
+Coverage is read from FlowTestCoverage in the target org. Deploy the branch to the target org and run Apex tests there with `sf apex run test --code-coverage` before running the gate. Without `--code-coverage`, Salesforce records no Flow coverage. When no Flow in the org has any coverage recorded, the command warns that the tests most likely ran without `--code-coverage`. Inactive Flows and other process types that don't count toward deploy-as-active are skipped. A changed active screen Flow gets the result REVIEW: screen Flows don't count, and Apex tests can't run a Flow with screens, so it needs testing by hand. REVIEW doesn't fail the gate. The gate does check the subflows a changed screen Flow calls, which Apex tests can run, and warns about any without a test (see --screen-flow-check).
 
 The gate also fails a Flow when the org has no active version of it, or when its active version is older than its latest version. Both usually mean the branch was deployed inactive, so the org's coverage doesn't belong to the version in the pull request.
 
@@ -67,6 +67,14 @@ What to do when a changed Flow's content differs from the org's version.
 # flags.content-check.description
 
 "warn" prints a warning, "fail" fails a Flow that would otherwise pass, and "off" skips the comparison (and its one Tooling API query per Flow). Only applies with --from.
+
+# flags.screen-flow-check.summary
+
+What to do when a changed screen Flow calls a subflow no Apex test runs.
+
+# flags.screen-flow-check.description
+
+Apex tests can't run a screen Flow, but they can run the autolaunched subflows it calls. The gate reads each changed screen Flow's active version in the org (one Tooling API query per Flow) and checks those subflows. "warn" adds a warning to the screen Flow's REVIEW result, "fail" fails the screen Flow instead, and "off" skips the check and its queries. The --json output also lists the invocable Apex classes each screen Flow calls, with their line coverage.
 
 # flags.exclude.summary
 

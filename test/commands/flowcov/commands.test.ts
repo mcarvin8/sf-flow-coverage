@@ -10,7 +10,7 @@ import FlowcovReadiness from '../../../src/commands/flowcov/readiness.js';
 import FlowcovScaffold from '../../../src/commands/flowcov/scaffold.js';
 import FlowcovTransform from '../../../src/commands/flowcov/transform.js';
 import type { FlowFingerprint } from '../../../src/core/flowFingerprint.js';
-import type { ActiveFlowVersion, FlowCoverage } from '../../../src/core/types.js';
+import type { ActiveFlowVersion, FlowCallees, FlowCoverage } from '../../../src/core/types.js';
 import { flowXml, TempGitRepo } from '../../gitRepo.js';
 import { coverage, FIXTURE_PROJECT } from '../../helpers.js';
 
@@ -18,6 +18,7 @@ const orgFlows = vi.hoisted(() => ({ value: [] as FlowCoverage[] }));
 const orgFingerprints = vi.hoisted(() => ({ value: {} as Record<string, FlowFingerprint> }));
 const orgHasCoverage = vi.hoisted(() => ({ value: true }));
 const orgScreenFlows = vi.hoisted(() => ({ value: [] as ActiveFlowVersion[] }));
+const orgCallees = vi.hoisted(() => ({ value: undefined as FlowCallees | undefined }));
 const orgDescribes = vi.hoisted(() => ({ value: {} as Record<string, Array<Record<string, unknown>>> }));
 const orgSettings = vi.hoisted(() => ({ deployAsActive: undefined as boolean | undefined, isSandbox: false }));
 
@@ -47,6 +48,9 @@ vi.mock('../../../src/core/orgCoverageSource.js', () => ({
     }
     public async listActiveScreenFlows(): Promise<ActiveFlowVersion[]> {
       return orgScreenFlows.value;
+    }
+    public async getFlowCallees(): Promise<FlowCallees | undefined> {
+      return orgCallees.value;
     }
   },
 }));
@@ -217,10 +221,10 @@ describe('flowcov commands', { timeout: 30_000 }, () => {
 
     it('lists screen Flows in their own table', async () => {
       orgFlows.value = [coverage('Covered')];
-      orgScreenFlows.value = [{ flowName: 'Intake', versionNumber: 2 }];
+      orgScreenFlows.value = [{ flowName: 'Intake', flowVersionId: 'v1', versionNumber: 2 }];
       try {
         const result = await FlowcovReadiness.run(['--target-org', testOrg.username, '--project-dir', out]);
-        expect(result.screenFlows).toEqual([{ flowName: 'Intake', versionNumber: 2 }]);
+        expect(result.screenFlows).toEqual([{ flowName: 'Intake', flowVersionId: 'v1', versionNumber: 2 }]);
         expect(tableRows()).toContainEqual({ Flow: 'Intake', Version: 2 });
         expect(logged()).toContain("1 active screen Flow(s) aren't part of the coverage above.");
       } finally {
@@ -257,6 +261,28 @@ describe('flowcov commands', { timeout: 30_000 }, () => {
       ]);
       expect(logged()).toContain('1 changed screen Flow(s) need testing by hand (Result REVIEW).');
       expect(process.exitCode).toBeUndefined();
+    });
+
+    it('passes --screen-flow-check through to the gate', async () => {
+      orgFlows.value = [coverage('Intake', { processType: 'Flow' }), coverage('Sub', { covered: false })];
+      orgCallees.value = { subflows: ['Sub'], apexClasses: [], logic: [] };
+      try {
+        const warned = await FlowcovGate.run(['--target-org', testOrg.username, '--flow', 'Intake']);
+        expect(warned.passed).toBe(true);
+        expect(logged()).toContain('Intake: Calls subflow(s) no Apex test runs: Sub.');
+        const failed = await FlowcovGate.run([
+          '--target-org',
+          testOrg.username,
+          '--flow',
+          'Intake',
+          '--screen-flow-check',
+          'fail',
+        ]);
+        expect(failed.flows[0].status).toBe('fail');
+        expect(process.exitCode).toBe(1);
+      } finally {
+        orgCallees.value = undefined;
+      }
     });
 
     it('passes named Flows that are covered', async () => {

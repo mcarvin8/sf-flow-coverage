@@ -1,6 +1,7 @@
 import { missingCoverageWarning } from './coverageCheck.js';
 import { describeElements, findUncoveredElements } from './elementCoverage.js';
 import { type Exclusion, exclusionReason, findExclusion } from './exclusions.js';
+import { screenFlowCallees, untestedSubflows } from './flowCallees.js';
 import { compareFingerprints, type FlowFingerprint, fingerprintFromXml } from './flowFingerprint.js';
 import {
   flowNameFromPath,
@@ -12,7 +13,15 @@ import {
 } from './flowTypes.js';
 import { parseFlowXml } from './flowXml.js';
 import { getChangedFlowFiles, showFileAtRevision } from './git.js';
-import type { ContentCheck, CoverageSource, FlowCoverage, FlowMetadata, GateFlowResult, GateResult } from './types.js';
+import type {
+  ContentCheck,
+  CoverageSource,
+  FlowCoverage,
+  FlowMetadata,
+  GateFlowResult,
+  GateResult,
+  ScreenFlowCheck,
+} from './types.js';
 
 /** A Flow the gate should check. `metadata` is present when it came from a changed file. */
 export type GateCandidate = {
@@ -50,6 +59,8 @@ export type GateOptions = {
   contentCheck?: ContentCheck;
   /** Flows a team has chosen not to check, such as legacy Flows it deferred. The gate skips them. */
   exclusions?: Exclusion[];
+  /** What to do when a changed screen Flow calls a subflow no Apex test runs. Defaults to `warn`. */
+  screenFlowCheck?: ScreenFlowCheck;
 };
 
 function coverageOutcome(flow: FlowCoverage, minElementCoverage: number): Pick<GateFlowResult, 'status' | 'reason'> {
@@ -91,11 +102,51 @@ export function screenFlowReviewNote(result: GateResult): string | undefined {
     : `${count} changed screen Flow(s) need testing by hand (Result REVIEW). They don't fail the gate.`;
 }
 
+/**
+ * A changed active screen Flow, left for a person to test. Unless the check is off, also reads
+ * what it calls from the org and flags subflows no Apex test runs: a warning, or with `fail`, a
+ * failure.
+ */
+async function reviewScreenFlow(
+  source: CoverageSource,
+  base: Pick<GateFlowResult, 'flowName' | 'path'>,
+  flow: FlowCoverage,
+  check: ScreenFlowCheck,
+): Promise<GateFlowResult> {
+  const result: GateFlowResult = {
+    ...base,
+    versionNumber: flow.versionNumber,
+    status: 'review',
+    reason: SCREEN_FLOW_REVIEW_REASON,
+    tests: [],
+  };
+  if (check === 'off') return result;
+  const callees = (await screenFlowCallees(source, [flow.flowVersionId])).get(flow.flowVersionId);
+  if (!callees) return result;
+  result.callees = callees;
+  const untested = untestedSubflows(callees);
+  if (untested.length === 0) return result;
+  const message = `Calls subflow(s) no Apex test runs: ${untested.join(', ')}. Add Apex tests for them.`;
+  if (check === 'fail') {
+    result.status = 'fail';
+    result.reason = message;
+  } else {
+    result.warnings = [message];
+  }
+  return result;
+}
+
 /** A changed Flow the gate doesn't check against the org: skipped, or left for manual review. */
-function precheck(metadata: FlowMetadata | undefined): Pick<GateFlowResult, 'status' | 'reason'> | undefined {
+function precheck(
+  metadata: FlowMetadata | undefined,
+  screenFlowCheck: ScreenFlowCheck,
+): Pick<GateFlowResult, 'status' | 'reason'> | undefined {
   if (!metadata) return undefined;
   const active = !metadata.status || metadata.status === 'Active';
-  if (isScreenFlow(metadata.processType) && active) return { status: 'review', reason: SCREEN_FLOW_REVIEW_REASON };
+  if (isScreenFlow(metadata.processType) && active) {
+    // With the check on, the org says what the screen Flow calls.
+    return screenFlowCheck === 'off' ? { status: 'review', reason: SCREEN_FLOW_REVIEW_REASON } : undefined;
+  }
   const reason = skipReason(metadata);
   return reason ? { status: 'skip', reason } : undefined;
 }
@@ -121,6 +172,7 @@ function skipReason(metadata: FlowMetadata): string | undefined {
 export async function evaluateGate(options: GateOptions): Promise<GateResult> {
   const minElementCoverage = options.minElementCoverage ?? 0;
   const contentCheck = options.contentCheck ?? 'warn';
+  const screenFlowCheck = options.screenFlowCheck ?? 'warn';
   const results: GateFlowResult[] = [];
   const toCheck: GateCandidate[] = [];
 
@@ -146,7 +198,7 @@ export async function evaluateGate(options: GateOptions): Promise<GateResult> {
       });
       continue;
     }
-    const outcome = precheck(candidate.metadata);
+    const outcome = precheck(candidate.metadata, screenFlowCheck);
     if (outcome) results.push({ flowName: candidate.flowName, path: candidate.path, ...outcome, tests: [] });
     else toCheck.push(candidate);
   }
@@ -157,6 +209,16 @@ export async function evaluateGate(options: GateOptions): Promise<GateResult> {
   for (const candidate of toCheck) {
     const flow = byName.get(candidate.flowName);
     const base = { flowName: candidate.flowName, path: candidate.path };
+    if (!flow && isScreenFlow(candidate.metadata?.processType)) {
+      results.push({
+        ...base,
+        status: 'review',
+        reason: SCREEN_FLOW_REVIEW_REASON,
+        tests: [],
+        warnings: ["Not found in the target org, so the subflows it calls weren't checked."],
+      });
+      continue;
+    }
     if (!flow) {
       results.push({
         ...base,
@@ -173,13 +235,7 @@ export async function evaluateGate(options: GateOptions): Promise<GateResult> {
       tests: flow.tests,
     };
     if (isScreenFlow(flow.processType) && flow.versionState !== 'noActiveVersion') {
-      results.push({
-        ...base,
-        versionNumber: flow.versionNumber,
-        status: 'review',
-        reason: SCREEN_FLOW_REVIEW_REASON,
-        tests: [],
-      });
+      results.push(await reviewScreenFlow(options.source, base, flow, screenFlowCheck));
     } else if (!isCountedProcessType(flow.processType)) {
       results.push({
         ...details,

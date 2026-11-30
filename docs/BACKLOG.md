@@ -2,8 +2,6 @@
 
 Ideas for sf-flow-coverage, ordered by value within each section. Open an issue before starting anything large. Item numbers stay fixed because pull requests refer to them, so removed items leave gaps.
 
-Suggested first pick: [Markdown output](#9-markdown-output).
-
 ## Gaps found in live testing
 
 ### 1. Warn when coverage is missing entirely
@@ -106,13 +104,7 @@ Done: `readiness` lists active screen Flows in their own table (`screenFlows` in
 
 ### 26. Coverage of what screen Flows call
 
-A screen Flow's testable logic lives in the autolaunched subflows and invocable Apex actions it calls. For each active screen Flow, `readiness` reports:
-
-- Each subflow it calls and whether it has coverage (`FlowTestCoverage`).
-- Each invocable Apex class it calls and that class's coverage (`ApexCodeCoverageAggregate`, a new Tooling API query behind `CoverageSource`).
-- Logic tests can't reach: Get, Create, Update, and Delete Records, decisions, and assignments directly in the screen Flow, with a suggestion to move them into an autolaunched subflow, which then counts toward the 75% and can be scaffolded.
-
-`gate` fails a changed screen Flow when a subflow it calls has no coverage (a flag can turn that into a warning). Subflow and action references come from `subflows` and `actionCalls` in the Flow metadata, which `flowGraph.ts` already reads. Open questions: whether to follow subflows of subflows, and whether an invocable Apex class needs a minimum coverage or only some.
+Done: `readiness` reads each active screen Flow's content from the org (one Tooling API query per Flow) and lists, in the screen Flow table and in `--json` (`screenFlows[].callees`), the subflows it calls and whether a test runs each, the invocable Apex classes it calls with their line coverage (`ApexCodeCoverageAggregate`, report only), and its own Get, Create, Update, and Delete Records, decisions, and assignments, which no test can reach until they move into an autolaunched subflow. A note names the subflows with no test. `gate` checks the subflows a changed screen Flow calls and warns about untested ones; `--screen-flow-check fail` fails the screen Flow instead and `off` skips the check. Only direct callees are read. Possible next steps: follow subflows of subflows, and a minimum coverage for invocable Apex.
 
 ## CI and reporting
 

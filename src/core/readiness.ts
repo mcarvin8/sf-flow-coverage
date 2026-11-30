@@ -1,5 +1,6 @@
 import { missingCoverageWarning } from './coverageCheck.js';
-import { findUncoveredElements } from './elementCoverage.js';
+import { describeElements, findUncoveredElements } from './elementCoverage.js';
+import { describeApexClasses, describeSubflows, screenFlowCallees, untestedSubflows } from './flowCallees.js';
 import { type DataQuery, type MetadataRead, readDeployAsActive, readIsSandbox } from './flowSettings.js';
 import { DEFAULT_THRESHOLD, isProcessBuilder, SCREEN_FLOW_ADVICE } from './flowTypes.js';
 import type { CoverageSource, ReadinessFlow, ReadinessResult } from './types.js';
@@ -22,6 +23,39 @@ export const ELEMENT_COVERAGE_NOTE =
 /** Said with the screen Flow list: how many there are and why they have no coverage. */
 export function screenFlowNote(result: ReadinessResult): string {
   return `${result.screenFlows.length} active screen Flow(s) aren't part of the coverage above. ${SCREEN_FLOW_ADVICE}`;
+}
+
+/**
+ * Rows of the screen Flow table, with a column only when some Flow has a value for it. `name`
+ * formats the Flow name (inline code in Markdown).
+ */
+export function screenFlowRows(
+  result: ReadinessResult,
+  name = (flowName: string): string => flowName,
+): Array<Record<string, string | number>> {
+  const flows = result.screenFlows;
+  const showChanges = flows.some((f) => f.changes !== undefined);
+  const showSubflows = flows.some((f) => (f.callees?.subflows.length ?? 0) > 0);
+  const showApex = flows.some((f) => (f.callees?.apexClasses.length ?? 0) > 0);
+  const showLogic = flows.some((f) => (f.callees?.logic.length ?? 0) > 0);
+  return flows.map((f) => ({
+    Flow: name(f.flowName),
+    Version: f.versionNumber ?? '',
+    ...(showChanges ? { Changes: f.changes ?? '' } : {}),
+    ...(showSubflows ? { Subflows: describeSubflows(f.callees?.subflows ?? []) } : {}),
+    ...(showApex ? { 'Invocable Apex': describeApexClasses(f.callees?.apexClasses ?? []) } : {}),
+    ...(showLogic ? { 'Logic in the Flow': describeElements(f.callees?.logic ?? []) } : {}),
+  }));
+}
+
+/**
+ * Said with the screen Flow list when subflows they call have no test, else undefined. Testing
+ * those subflows covers the logic the screen Flows run.
+ */
+export function untestedSubflowNote(result: ReadinessResult): string | undefined {
+  const names = [...new Set(result.screenFlows.flatMap((f) => untestedSubflows(f.callees)))].sort();
+  if (names.length === 0) return undefined;
+  return `${names.length} subflow(s) that screen Flows call have no Apex test: ${names.join(', ')}. Tests for them cover logic the screen Flows run.`;
 }
 
 /**
@@ -95,6 +129,10 @@ export async function buildReadinessReport(options: ReadinessOptions): Promise<R
   const screenFlows = ((await options.source.listActiveScreenFlows?.()) ?? [])
     .map((f) => ({ ...f, changes: options.churn ? (options.churn.get(f.flowName) ?? 0) : undefined }))
     .sort((a, b) => (b.changes ?? 0) - (a.changes ?? 0) || a.flowName.localeCompare(b.flowName));
+  const callees = await screenFlowCallees(
+    options.source,
+    screenFlows.map((f) => f.flowVersionId),
+  );
 
   return {
     threshold,
@@ -109,7 +147,10 @@ export async function buildReadinessReport(options: ReadinessOptions): Promise<R
     flowsNeeded,
     processBuilderProcesses: flows.filter((f) => isProcessBuilder(f.processType)).length,
     flows,
-    screenFlows,
+    screenFlows: screenFlows.map((f) => {
+      const found = callees.get(f.flowVersionId);
+      return found ? { ...f, callees: found } : f;
+    }),
     deployAsActive: options.metadataRead ? await readDeployAsActive(options.metadataRead) : undefined,
     isSandbox: options.dataQuery ? await readIsSandbox(options.dataQuery) : undefined,
     warnings: warning ? [warning] : [],

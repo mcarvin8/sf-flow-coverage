@@ -118,8 +118,8 @@ ${ELEMENT_COVERAGE_NOTE}
     const markdown = readinessMarkdown(
       readiness({
         screenFlows: [
-          { flowName: 'Intake', versionNumber: 3, changes: 5 },
-          { flowName: 'Survey', changes: 0 },
+          { flowName: 'Intake', flowVersionId: 'v1', versionNumber: 3, changes: 5 },
+          { flowName: 'Survey', flowVersionId: 'v2', changes: 0 },
         ],
       }),
     );
@@ -129,7 +129,32 @@ ${ELEMENT_COVERAGE_NOTE}
     expect(markdown).toContain(
       '| Flow | Version | Changes |\n| --- | --- | --- |\n| `Intake` | 3 | 5 |\n| `Survey` |  | 0 |\n',
     );
-    expect(readinessMarkdown(readiness({ screenFlows: [{ flowName: 'Intake' }] }))).toContain('| Flow | Version |\n');
+    expect(readinessMarkdown(readiness({ screenFlows: [{ flowName: 'Intake', flowVersionId: 'v1' }] }))).toContain(
+      '| Flow | Version |\n',
+    );
+  });
+
+  it('adds what screen Flows call, and the subflows no test runs', () => {
+    const markdown = readinessMarkdown(
+      readiness({
+        screenFlows: [
+          {
+            flowName: 'Intake',
+            flowVersionId: 'v1',
+            versionNumber: 1,
+            callees: {
+              subflows: [{ flowName: 'Sub', status: 'uncovered' }],
+              apexClasses: [{ className: 'Action', coveragePercent: 80 }],
+              logic: [],
+            },
+          },
+        ],
+      }),
+    );
+    expect(markdown).toContain(
+      '1 subflow(s) that screen Flows call have no Apex test: Sub. Tests for them cover logic the screen Flows run.\n\n| Flow | Version | Subflows | Invocable Apex |\n',
+    );
+    expect(markdown).toContain('| `Intake` | 1 | Sub (no test) | Action (80%) |');
   });
 
   it('reports an org without Flows', () => {

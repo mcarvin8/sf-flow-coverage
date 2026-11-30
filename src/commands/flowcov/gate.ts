@@ -50,6 +50,12 @@ export default class FlowcovGate extends SfCommand<GateResult> {
       options: ['warn', 'fail', 'off'] as const,
       default: 'warn',
     })(),
+    'screen-flow-check': Flags.option({
+      summary: messages.getMessage('flags.screen-flow-check.summary'),
+      description: messages.getMessage('flags.screen-flow-check.description'),
+      options: ['warn', 'fail', 'off'] as const,
+      default: 'warn',
+    })(),
     exclude: Flags.string({
       summary: messages.getMessage('flags.exclude.summary'),
       description: messages.getMessage('flags.exclude.description'),
@@ -92,6 +98,7 @@ export default class FlowcovGate extends SfCommand<GateResult> {
       candidates,
       minElementCoverage: flags['min-element-coverage'],
       contentCheck: flags['content-check'],
+      screenFlowCheck: flags['screen-flow-check'],
       exclusions,
     });
 

@@ -82,12 +82,55 @@ export type CoverageSource = {
    * tests can't run them; they're listed so the gap is visible.
    */
   listActiveScreenFlows?(): Promise<ActiveFlowVersion[]>;
+  /**
+   * The subflows and invocable Apex a Flow version calls, read from its content. Undefined when
+   * the source can't read the version's content.
+   */
+  getFlowCallees?(flowVersionId: string): Promise<FlowCallees | undefined>;
+  /**
+   * Line coverage, 0-100, of the named Apex classes (`ns__Class` for a managed class). Classes
+   * with no coverage recorded are left out.
+   */
+  getApexClassCoverage?(classNames: string[]): Promise<Map<string, number>>;
+};
+
+/** What a Flow calls directly, and its own logic elements, read from its content. */
+export type FlowCallees = {
+  /** API names of the subflows it calls. */
+  subflows: string[];
+  /** Invocable Apex classes its actions call (`ns__Class` for a managed class). */
+  apexClasses: string[];
+  /** Get, Create, Update, and Delete Records, decisions, and assignments in the Flow itself. */
+  logic: UncoveredElement[];
+};
+
+/** A subflow a screen Flow calls, and whether an Apex test runs it. */
+export type ScreenFlowSubflow = {
+  flowName: string;
+  /** `screenFlow`: a subflow with screens, which no test can run. `notFound`: not in the org. */
+  status: 'covered' | 'uncovered' | 'screenFlow' | 'notFound';
+};
+
+/** An invocable Apex class a screen Flow calls. */
+export type ScreenFlowApexClass = {
+  className: string;
+  /** Line coverage, 0-100. Undefined when the org has no coverage recorded for the class. */
+  coveragePercent?: number;
+};
+
+/** The testable parts of a screen Flow, and the logic in it that no test can reach. */
+export type ScreenFlowCallees = {
+  subflows: ScreenFlowSubflow[];
+  apexClasses: ScreenFlowApexClass[];
+  /** Logic elements in the screen Flow itself. Moving them into an autolaunched subflow makes them testable. */
+  logic: UncoveredElement[];
 };
 
 /** An active Flow version, without coverage. */
 export type ActiveFlowVersion = {
   /** Flow API name, prefixed with `namespace__` for managed Flows. */
   flowName: string;
+  flowVersionId: string;
   versionNumber?: number;
 };
 
@@ -152,6 +195,8 @@ export type ReadinessFlow = {
 export type ReadinessScreenFlow = ActiveFlowVersion & {
   /** Commits that touched the Flow's source file, when the project is a git repo. */
   changes?: number;
+  /** What it calls and their coverage. Undefined when the version's content can't be read. */
+  callees?: ScreenFlowCallees;
 };
 
 export type ReadinessResult = {
@@ -208,10 +253,15 @@ export type GateFlowResult = {
   warnings?: string[];
   /** Elements no test ran, for Flows some test runs. Undefined when they can't be read. */
   uncoveredElements?: UncoveredElement[];
+  /** For a screen Flow: what it calls and their coverage, when checked. */
+  callees?: ScreenFlowCallees;
 };
 
 /** What the gate does when the org's Flow content differs from source. */
 export type ContentCheck = 'warn' | 'fail' | 'off';
+
+/** What the gate does when a changed screen Flow calls a subflow no Apex test runs. */
+export type ScreenFlowCheck = 'warn' | 'fail' | 'off';
 
 export type GateResult = {
   passed: boolean;

@@ -6,7 +6,14 @@ import { isProcessBuilder, PROCESS_BUILDER_ADVICE, processTypeLabel } from '../.
 import { getFlowChurn } from '../../core/git.js';
 import { OUTPUT_FORMATS, readinessMarkdown } from '../../core/markdown.js';
 import { OrgCoverageSource } from '../../core/orgCoverageSource.js';
-import { buildReadinessReport, coverageLines, ELEMENT_COVERAGE_NOTE, screenFlowNote } from '../../core/readiness.js';
+import {
+  buildReadinessReport,
+  coverageLines,
+  ELEMENT_COVERAGE_NOTE,
+  screenFlowNote,
+  screenFlowRows,
+  untestedSubflowNote,
+} from '../../core/readiness.js';
 import { dataQuery, metadataRead, toolingQuery } from '../../core/toolingQuery.js';
 import type { ReadinessResult } from '../../core/types.js';
 
@@ -120,16 +127,10 @@ export default class FlowcovReadiness extends SfCommand<ReadinessResult> {
     }
 
     if (result.screenFlows.length > 0) {
-      const showScreenChanges = result.screenFlows.some((f) => f.changes !== undefined);
-      this.table({
-        title: 'Screen Flows',
-        data: result.screenFlows.map((f) => ({
-          Flow: f.flowName,
-          Version: f.versionNumber ?? '',
-          ...(showScreenChanges ? { Changes: f.changes } : {}),
-        })),
-      });
+      this.table({ title: 'Screen Flows', data: screenFlowRows(result) });
       this.log(screenFlowNote(result));
+      const untested = untestedSubflowNote(result);
+      if (untested) this.log(untested);
     }
 
     if (result.processBuilderProcesses > 0) {
