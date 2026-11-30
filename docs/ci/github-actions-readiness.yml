@@ -1,0 +1,68 @@
+# Example: weekly report of how close production is to "Deploy processes and flows as active".
+#
+# Copy to .github/workflows/flow-coverage-readiness.yml in your Salesforce DX repository.
+#
+# Setup:
+#   1. Get production's auth URL with `sf org display --target-org <alias> --verbose --json` (result.sfdxAuthUrl)
+#      and save it as the repository secret SFDX_AUTH_URL_PROD. Use a user that can run Apex tests.
+#   2. Adjust the schedule and threshold to match your org.
+#
+# The report is read from coverage Salesforce recorded the last time Apex tests ran in production,
+# so this workflow runs them first.
+name: Flow coverage readiness
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FLOWCOV_VERSION: 0.11.0 # x-release-please-version
+  SF_DISABLE_TELEMETRY: true
+
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Uncovered Flows are ranked by how often their files changed, which needs full history.
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+
+      - name: Install Salesforce CLI and sf-flow-coverage
+        run: |
+          npm install --global @salesforce/cli
+          # The plugin isn't signed, so `sf plugins install` asks for confirmation.
+          echo 'y' | sf plugins install "sf-flow-coverage@${FLOWCOV_VERSION}"
+
+      - name: Log in to production
+        env:
+          SFDX_AUTH_URL: ${{ secrets.SFDX_AUTH_URL_PROD }}
+        run: |
+          echo "$SFDX_AUTH_URL" > auth-url.txt
+          sf org login sfdx-url --sfdx-url-file auth-url.txt --alias prod
+          rm auth-url.txt
+
+      - name: Run Apex tests
+        # --code-coverage is required: without it Salesforce records no Flow coverage.
+        # A failing test shouldn't stop the weekly report.
+        continue-on-error: true
+        run: >-
+          sf apex run test --test-level RunLocalTests --code-coverage
+          --target-org prod --wait 90
+
+      - name: Report readiness
+        # Remove --fail-if-not-ready to report without failing the job below the threshold.
+        run: >-
+          sf flowcov readiness --target-org prod --since "6 months ago"
+          --fail-if-not-ready --output-format markdown >> "$GITHUB_STEP_SUMMARY"

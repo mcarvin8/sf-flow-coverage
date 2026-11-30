@@ -109,6 +109,8 @@ Coverage is read from the target org, so in CI:
 2. Run Apex tests there with `sf apex run test --code-coverage`.
 3. Run the gate against that org.
 
+For a GitHub Actions workflow you can copy, see [docs/ci/github-actions-gate.yml](docs/ci/github-actions-gate.yml). It checks out full git history (the gate needs the merge base), runs the steps above in order, and adds the gate's report to the job summary. [docs/ci/github-actions-readiness.yml](docs/ci/github-actions-readiness.yml) runs a weekly `readiness` report against production.
+
 The gate checks the Flow's active version in the org (or its latest version if none is active), and prints that version in the result. It fails a Flow when the org has no active version of it, or a newer inactive one: both usually mean the branch was deployed inactive. With `--from`, it also compares each changed Flow with the org's version, down to the content of each element, and warns (or, with `--content-check fail`, fails) when the branch wasn't deployed. The warning names the elements that differ, such as `changed: decisions:Is_Big`. A Flow that fails `--min-element-coverage` names the elements no test runs.
 
 ### Excluding Flows
