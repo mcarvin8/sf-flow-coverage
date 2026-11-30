@@ -119,6 +119,14 @@ Done: `gate` skips Flows matched by a `.flowcovignore` file in the project direc
 
 Done: `gate --output-format markdown` draws each changed Flow that tests run only in part as a Mermaid flowchart of the org's version, in a collapsed `<details>` under the results, with each element marked ✅ (run by a test) or ❌ (not run) by icon and color, decision outcome and wait event labels on the arrows, and fault paths dotted. `--diagram all` draws every checked Flow and `--diagram off` none; the diagram is also in `--json` (`flows[].diagram`). It's built from the Flow content the gate already reads, so Flows tests run in part cost no extra query. Flows with more than 60 elements aren't drawn; the report lists their uncovered elements instead. Possible next steps: drawing the subflows a changed Flow calls, and showing which decision outcomes ran if Salesforce ever reports them.
 
+### 30. One pull request comment per Flow
+
+The CI example posts the gate's whole report, diagrams included, as one pull request comment. GitHub caps a comment at 65,536 characters, so a pull request that changes many Flows tests run only in part can produce a report too long to post; the job summary still has it. Do this when a real pull request hits the limit, not before: one comment keeps the verdict and its diagrams together, and sfdx-hardis already posts a comment per changed Flow for its Flow diffs.
+
+- Add a flag such as `--diagram-dir <dir>` to `gate` that writes one Markdown file per drawn Flow, and keep the diagrams out of the main report when it's set.
+- In the CI example, post each file as its own comment, keyed by Flow (`comment-tag: flow-coverage-<FlowName>`), so each push updates it.
+- A Flow a later push no longer changes keeps its old comment, since nothing deletes it. Either delete those comments in the workflow or mark them out of date.
+
 ## Smaller items
 
 ### 12. List uncovered elements
