@@ -404,3 +404,26 @@ describe('OrgCoverageSource.countCoveredInactiveVersions', () => {
     expect(await new OrgCoverageSource(failing.query).countCoveredInactiveVersions()).toBeUndefined();
   });
 });
+
+describe('OrgCoverageSource.getFlowDiagramGraph', () => {
+  it('reads the elements and connectors of a version, reusing the content the gate already read', async () => {
+    const { query, calls } = fakeQuery({
+      Flow: [
+        {
+          Metadata: {
+            start: { connector: { targetReference: 'D' } },
+            decisions: [{ name: 'D', label: 'Decide', rules: [], defaultConnector: { targetReference: 'END_1' } }],
+          },
+        },
+      ],
+    });
+    const source = new OrgCoverageSource(query);
+    await source.getFlowFingerprint(A);
+    expect(await source.getFlowDiagramGraph(A)).toEqual({
+      nodes: [{ name: 'D', label: 'Decide', type: 'Decision' }],
+      edges: [{ from: 'START', to: 'D' }],
+    });
+    expect(calls).toHaveLength(1);
+    expect(await new OrgCoverageSource(fakeQuery({ Flow: [] }).query).getFlowDiagramGraph(A)).toBeUndefined();
+  });
+});

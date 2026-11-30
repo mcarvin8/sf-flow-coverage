@@ -1,4 +1,6 @@
 export { apexClassMetaXml, apexTestClassName, generateApexTest } from './core/apexTemplate.js';
+export type { FlowDiagramEdge, FlowDiagramGraph, FlowDiagramNode } from './core/coverageDiagram.js';
+export { coverageDiagram, diagramGraphFromMetadata } from './core/coverageDiagram.js';
 export type { CoverageFormat } from './core/coverageFormats.js';
 export { COVERAGE_FORMATS, formatCoverage } from './core/coverageFormats.js';
 export type { Exclusion } from './core/exclusions.js';

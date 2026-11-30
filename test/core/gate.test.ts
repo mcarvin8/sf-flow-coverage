@@ -224,6 +224,59 @@ describe('evaluateGate', () => {
     expect(result.flows[2].reason).toBe('Element coverage 30% is below the required 50%.');
   });
 
+  describe('coverage diagrams', () => {
+    const partial = coverage('Partial', { elementsCovered: 1, elementsTotal: 2, coveredElementNames: ['a'] });
+    const full = coverage('Full', { elementsCovered: 2, elementsTotal: 2 });
+    const none = coverage('None', { covered: false });
+    const graph = {
+      nodes: [
+        { name: 'A', label: 'A', type: 'Assignment' },
+        { name: 'B', label: 'B', type: 'Assignment' },
+      ],
+      edges: [{ from: 'START', to: 'A' }],
+    };
+    const source = (diagramGraph = graph): CoverageSource => ({
+      ...fakeSource([partial, full, none]),
+      getFlowFingerprint: async () => ({ filters: [], elements: ['assignments:A', 'assignments:B'] }),
+      getFlowDiagramGraph: async () => diagramGraph,
+    });
+    const candidates = [{ flowName: 'Partial' }, { flowName: 'Full' }, { flowName: 'None' }];
+    const drawn = (result: Awaited<ReturnType<typeof evaluateGate>>) =>
+      result.flows.filter((f) => f.diagram).map((f) => f.flowName);
+
+    it('draws only Flows tests run in part by default, every checked Flow with all, and none when off', async () => {
+      const uncovered = await evaluateGate({ source: source(), candidates, diagram: 'uncovered' });
+      expect(drawn(uncovered)).toEqual(['Partial']);
+      expect(uncovered.flows[0].diagram).toContain('e0["✅ Assignment<br/>A"]:::covered');
+      expect(uncovered.flows[0].diagram).toContain('e1["❌ Assignment<br/>B"]:::uncovered');
+      expect(drawn(await evaluateGate({ source: source(), candidates, diagram: 'all' }))).toEqual([
+        'Partial',
+        'Full',
+        'None',
+      ]);
+      expect(drawn(await evaluateGate({ source: source(), candidates, diagram: 'off' }))).toEqual([]);
+      expect(drawn(await evaluateGate({ source: source(), candidates }))).toEqual([]);
+    });
+
+    it('notes a Flow too large to draw, and skips sources that cannot read Flow content', async () => {
+      const large = {
+        nodes: Array.from({ length: 61 }, (_, i) => ({ name: `E${i}`, label: `E${i}`, type: 'Assignment' })),
+        edges: [],
+      };
+      const result = await evaluateGate({ source: source(large), candidates, diagram: 'uncovered' });
+      expect(result.flows[0]).toMatchObject({
+        diagramNote: 'Not drawn: 61 elements is more than the 60 a diagram shows.',
+      });
+      expect(result.flows[0].diagram).toBeUndefined();
+      const empty = await evaluateGate({ source: source({ nodes: [], edges: [] }), candidates, diagram: 'all' });
+      expect(empty.flows.some((f) => f.diagram || f.diagramNote)).toBe(false);
+      const { getFlowDiagramGraph: _, ...withoutGraph } = source();
+      expect(drawn(await evaluateGate({ source: withoutGraph, candidates, diagram: 'all' }))).toEqual([]);
+      const unreadable = { ...source(), getFlowDiagramGraph: async () => undefined };
+      expect(drawn(await evaluateGate({ source: unreadable, candidates, diagram: 'all' }))).toEqual([]);
+    });
+  });
+
   it('fails Flows that could not be parsed without asking the org', async () => {
     const result = await evaluateGate({
       source: fakeSource([]),

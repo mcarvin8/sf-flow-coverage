@@ -1,3 +1,4 @@
+import type { FlowDiagramGraph } from './coverageDiagram.js';
 import type { FlowFingerprint } from './flowFingerprint.js';
 import type { FlowGraph } from './flowGraph.js';
 
@@ -92,6 +93,11 @@ export type CoverageSource = {
    * with no coverage recorded are left out.
    */
   getApexClassCoverage?(classNames: string[]): Promise<Map<string, number>>;
+  /**
+   * The elements and connectors of a Flow version, read from its content, to draw it. Undefined
+   * when the source can't read the version's content.
+   */
+  getFlowDiagramGraph?(flowVersionId: string): Promise<FlowDiagramGraph | undefined>;
 };
 
 /** What a Flow calls directly, and its own logic elements, read from its content. */
@@ -255,6 +261,10 @@ export type GateFlowResult = {
   uncoveredElements?: UncoveredElement[];
   /** For a screen Flow: what it calls and their coverage, when checked. */
   callees?: ScreenFlowCallees;
+  /** Mermaid flowchart of the Flow with each element marked as run by a test or not (`--diagram`). */
+  diagram?: string;
+  /** Why the Flow has no diagram although `--diagram` asked for one, such as too many elements. */
+  diagramNote?: string;
 };
 
 /** What the gate does when the org's Flow content differs from source. */
@@ -262,6 +272,9 @@ export type ContentCheck = 'warn' | 'fail' | 'off';
 
 /** What the gate does when a changed screen Flow calls a subflow no Apex test runs. */
 export type ScreenFlowCheck = 'warn' | 'fail' | 'off';
+
+/** Which changed Flows the gate draws as coverage diagrams: those tests run only in part, all, or none. */
+export type DiagramMode = 'uncovered' | 'all' | 'off';
 
 export type GateResult = {
   passed: boolean;
