@@ -33,13 +33,25 @@ describe('flowcov scaffold NUTs', () => {
     expect(existsSync(`${classPath}-meta.xml`)).toBe(true);
   });
 
-  it('skips Flows that do not count toward deploy-as-active coverage', () => {
+  it('writes a manual test plan for a screen Flow instead of an Apex test', () => {
+    const plans = join(out, 'plans');
     const result = execCmd<ScaffoldResult>(
-      `flowcov scaffold --flow Intake_Screen --project-dir ${project} --output-dir ${out} --json`,
+      `flowcov scaffold --flow Intake_Screen --project-dir ${project} --output-dir ${out} --test-plan-dir ${plans} --json`,
       { ensureExitCode: 0 },
     ).jsonOutput?.result;
     expect(result?.created).toEqual([]);
-    expect(result?.skipped[0].flowName).toBe('Intake_Screen');
+    expect(result?.testPlans.map((p) => p.flowName)).toEqual(['Intake_Screen']);
+    expect(readFileSync(join(plans, 'Intake_Screen.md'), 'utf8')).toContain('# Test plan: Intake Screen');
+    expect(existsSync(join(project, 'flow-test-plans'))).toBe(false);
+  });
+
+  it('skips Flows it has no metadata file for', () => {
+    const result = execCmd<ScaffoldResult>(
+      `flowcov scaffold --flow Missing_Flow --project-dir ${project} --output-dir ${out} --json`,
+      { ensureExitCode: 0 },
+    ).jsonOutput?.result;
+    expect(result?.created).toEqual([]);
+    expect(result?.skipped.map((s) => s.flowName)).toEqual(['Missing_Flow']);
   });
 
   it('fails without --flow or --uncovered', () => {
