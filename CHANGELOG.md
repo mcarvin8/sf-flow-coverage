@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.9.3...v0.10.0) (2026-11-30)
+
+
+### Features
+
+* show screen Flows in readiness and flag them for review in gate ([#63](https://github.com/mcarvin8/sf-flow-coverage/issues/63)) ([13fe9e4](https://github.com/mcarvin8/sf-flow-coverage/commit/13fe9e42a6f36dd502a6f755f0a0bf71fb66bccf))
+* show what screen Flows call and check their subflows in gate ([#65](https://github.com/mcarvin8/sf-flow-coverage/issues/65)) ([994387b](https://github.com/mcarvin8/sf-flow-coverage/commit/994387b90a14eb0b16041892c5b33979ecd60733))
+
 ## [0.9.3](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.9.2...v0.9.3) (2026-11-23)
 
 
