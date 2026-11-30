@@ -19,9 +19,13 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write # to post the gate's report as a pull request comment
 
 # Pull requests share one sandbox. Run them one at a time so one branch's deploy
 # doesn't replace another's while its tests or gate are running.
+# GitHub keeps one waiting run per group: when a third pull request starts, it cancels the
+# run that was waiting, which then needs a re-run. On busy repositories, give each pull
+# request its own scratch org instead.
 concurrency:
   group: flow-coverage-ci-sandbox
   cancel-in-progress: false
@@ -78,8 +82,26 @@ jobs:
 
       - name: Check coverage of changed Flows
         # Exits with code 1 when a changed Flow has no Apex test, which fails the job.
-        # The Markdown report goes to the job summary either way.
+        # The steps below still publish the report.
         run: >-
           sf flowcov gate --target-org ci-sandbox
           --from "origin/${{ github.base_ref }}" --to HEAD
-          --output-format markdown >> "$GITHUB_STEP_SUMMARY"
+          --output-format markdown > flow-coverage-gate.md
+
+      # Run whether the gate passed or failed; skipped when the gate never ran.
+      - name: Add the report to the job summary
+        if: ${{ !cancelled() && hashFiles('flow-coverage-gate.md') != '' }}
+        run: cat flow-coverage-gate.md >> "$GITHUB_STEP_SUMMARY"
+
+      # One comment per pull request, updated on each push. Coverage diagrams render there too.
+      # Fork pull requests get a read-only token and can't comment; they keep the job summary.
+      # GitHub caps comments at 65,536 characters, so a very large report only reaches the summary.
+      - name: Comment the report on the pull request
+        if: >-
+          ${{ !cancelled() && hashFiles('flow-coverage-gate.md') != ''
+          && github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: thollander/actions-comment-pull-request@v3
+        with:
+          file-path: flow-coverage-gate.md
+          comment-tag: flow-coverage-gate
+          mode: upsert
