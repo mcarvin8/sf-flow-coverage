@@ -79,18 +79,19 @@ describe('screenFlowTestPlan', () => {
       '  - Use the **forceContent:fileUpload** component (required).',
       '  - Fill in the **Contact.Phone** field.',
       '- [ ] Set up the data so **Route** takes the **Big** outcome.',
-      '  - All of: 1. Amount is greater than 100; 2. Name starts with "A"',
+      '  - All of: 1. Amount is greater than 100; 2. **Customer Name** starts with "A"',
       '- [ ] **Save** creates Case records. Check the new records.',
       '- [ ] Screen **Done** shows. Check its text and fields.',
       '- [ ] The Flow finishes.',
     ]);
     expect(paths[1].lines.slice(-4)).toEqual([
-      '  - All of: 1. Amount is greater than 100; 2. Name starts with "A"',
+      '  - All of: 1. Amount is greater than 100; 2. **Customer Name** starts with "A"',
       '- [ ] Make **Save** fail, for example with data a validation rule or required field rejects.',
       '- [ ] Screen **Oops** shows. Check its text and fields.',
       '- [ ] The Flow finishes.',
     ]);
-    expect(paths[2].lines).toContain('  - Name is empty');
+    expect(paths[2].lines).toContain('  - **Customer Name** is empty');
+    expect(plan.markdown).not.toContain('Each loop');
     expect(paths[3].lines).toContain('  - None of the other outcomes match.');
   });
 
@@ -159,6 +160,45 @@ describe('screenFlowTestPlan', () => {
     }
   });
 
+  it('describes Get Records results and their fields in words a tester knows', () => {
+    const plan = screenFlowTestPlan(
+      'Lookups',
+      flow(`
+        <start>${to('One')}</start>
+        <recordLookups><name>One</name><label>Get Account</label><object>Account</object><getFirstRecordOnly>true</getFirstRecordOnly>${to('Many')}</recordLookups>
+        <recordLookups><name>Many</name><label>Get Cases</label><object>Case</object>${to('Bare')}</recordLookups>
+        <recordLookups><name>Bare</name><label>Get Any</label><getFirstRecordOnly>true</getFirstRecordOnly>${to('Check')}</recordLookups>
+        <recordLookups><label>No name</label></recordLookups>
+        <decisions><name>Check</name><label>Check</label>
+          <rules><name>R</name><label>R</label><conditionLogic>and</conditionLogic>
+            <conditions><leftValueReference>One</leftValueReference><operator>IsNull</operator><rightValue><booleanValue>false</booleanValue></rightValue></conditions>
+            <conditions><leftValueReference>Many</leftValueReference><operator>IsNull</operator><rightValue><booleanValue>true</booleanValue></rightValue></conditions>
+            <conditions><leftValueReference>Many</leftValueReference><operator>IsNull</operator><rightValue><booleanValue>false</booleanValue></rightValue></conditions>
+            <conditions><leftValueReference>Bare</leftValueReference><operator>IsNull</operator><rightValue><booleanValue>true</booleanValue></rightValue></conditions>
+            <conditions><leftValueReference>One.Industry</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>Tech</stringValue></rightValue></conditions>
+            <conditions><leftValueReference>Bare.Name</leftValueReference><operator>IsNull</operator><rightValue><booleanValue>false</booleanValue></rightValue></conditions>
+            <conditions><leftValueReference>One.Owner.Name</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>Al</stringValue></rightValue></conditions>
+          </rules>
+        </decisions>
+        <screens><name>S</name><label>S</label>
+          <fields><name>Pick</name><fieldText>Pick one</fieldText><fieldType>DropdownBox</fieldType></fields>
+          <fields><name>Shown</name><fieldText>Hi</fieldText><fieldType>DisplayText</fieldType></fields>
+          <fields><name>Unlabeled</name><fieldType>InputField</fieldType></fields>
+        </screens>`),
+    );
+    expect(plan.markdown).toContain(
+      [
+        '  - All of: 1. **Get Account** finds an Account record',
+        '2. **Get Cases** finds no Case records',
+        '3. **Get Cases** finds Case records',
+        '4. **Get Any** finds no record',
+        '5. the Account\'s Industry (from **Get Account**) equals "Tech"',
+        "6. the record's Name (from **Get Any**) is not empty",
+        '7. the Account\'s Owner.Name (from **Get Account**) equals "Al"',
+      ].join('; '),
+    );
+  });
+
   it('follows a loop body once, and ends a path that goes back to a screen', () => {
     const plan = screenFlowTestPlan(
       'Loops',
@@ -174,6 +214,7 @@ describe('screenFlowTestPlan', () => {
           <rules><name>Retry</name><label>Retry</label>${to('Ask')}</rules>
         </decisions>`),
     );
+    expect(plan.markdown).toContain('Each loop is followed once with several items and once with none.');
     const paths = sections(plan.markdown);
     expect(paths.map((p) => p.title)).toEqual([
       'Path 1: Each with items, then Again: Retry',

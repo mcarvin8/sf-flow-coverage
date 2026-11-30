@@ -108,19 +108,75 @@ const OPERATORS: Record<string, string> = {
   NotIn: 'is not one of',
 };
 
-function describeCondition(condition: Rec): string {
-  const left = str(condition.leftValueReference) ?? '?';
+/** What a decision can refer to, in words a tester knows: Get Records results and screen inputs. */
+type Reference = { kind: 'lookup'; label: string; object?: string; single: boolean } | { kind: 'input'; label: string };
+
+type References = Map<string, Reference>;
+
+/** Get Records elements and screen input fields, by API name, for describing conditions. */
+function referencesOf(flow: Rec): References {
+  const references: References = new Map();
+  for (const lookup of asRecords(flow.recordLookups)) {
+    const name = str(lookup.name);
+    if (!name) continue;
+    references.set(name, {
+      kind: 'lookup',
+      label: label(lookup),
+      object: str(lookup.object),
+      single: str(lookup.getFirstRecordOnly) === 'true',
+    });
+  }
+  const walk = (fields: unknown): void => {
+    for (const field of asRecords(fields)) {
+      const name = str(field.name);
+      const text = str(field.fieldText);
+      if (
+        name &&
+        text &&
+        (INPUT_TYPES.has(str(field.fieldType) ?? '') || CHOICE_TYPES.has(str(field.fieldType) ?? ''))
+      ) {
+        references.set(name, { kind: 'input', label: text });
+      }
+      walk(field.fields);
+    }
+  };
+  for (const screen of asRecords(flow.screens)) walk(screen.fields);
+  return references;
+}
+
+/**
+ * A condition's left side in a tester's words: a screen input by its label, a field of a Get
+ * Records result as the object's field. Anything else stays as the Flow names it.
+ */
+function describeReference(reference: string, references: References): string {
+  const [head, ...fields] = reference.split('.');
+  const known = references.get(head);
+  if (known?.kind === 'input' && fields.length === 0) return bold(known.label);
+  if (known?.kind === 'lookup' && fields.length > 0) {
+    return `the ${known.object ?? 'record'}'s ${fields.join('.')} (from ${bold(known.label)})`;
+  }
+  return reference;
+}
+
+function describeCondition(condition: Rec, references: References): string {
+  const reference = str(condition.leftValueReference) ?? '?';
   const operator = str(condition.operator) ?? '?';
   const right = asRecord(condition.rightValue);
   if (operator === 'IsNull') {
     const empty = str(right?.booleanValue) !== 'false';
-    return `${left} is ${empty ? 'empty' : 'not empty'}`;
+    const lookup = references.get(reference);
+    if (lookup?.kind === 'lookup') {
+      const object = lookup.object ? `${lookup.object} ` : '';
+      const found = lookup.single ? `${/^[AEIOU]/i.test(object) ? 'an' : 'a'} ${object}record` : `${object}records`;
+      return `${bold(lookup.label)} finds ${empty ? `no ${object}${lookup.single ? 'record' : 'records'}` : found}`;
+    }
+    return `${describeReference(reference, references)} is ${empty ? 'empty' : 'not empty'}`;
   }
-  return `${left} ${OPERATORS[operator] ?? operator} ${flowValue(condition.rightValue)}`;
+  return `${describeReference(reference, references)} ${OPERATORS[operator] ?? operator} ${flowValue(condition.rightValue)}`;
 }
 
-function ruleDetails(rule: Rec): string[] {
-  const conditions = asRecords(rule.conditions).map(describeCondition);
+function ruleDetails(rule: Rec, references: References): string[] {
+  const conditions = asRecords(rule.conditions).map((condition) => describeCondition(condition, references));
   if (conditions.length <= 1) return conditions;
   const logic = str(rule.conditionLogic) ?? 'and';
   const joiner = logic === 'and' ? 'All of' : logic === 'or' ? 'Any of' : `Conditions (${logic})`;
@@ -135,7 +191,7 @@ const FAULT_HINTS: Partial<Record<NodeType, string>> = {
   recordLookups: 'for example as a user without access to the object',
 };
 
-function edgesOf(type: NodeType, element: Rec): Edge[] {
+function edgesOf(type: NodeType, element: Rec, references: References): Edge[] {
   const edges: Edge[] = [];
   if (type === 'decisions') {
     const rules = asRecords(element.rules);
@@ -144,7 +200,8 @@ function edgesOf(type: NodeType, element: Rec): Edge[] {
       instruction: `Set up the data so ${bold(label(element))} takes the ${bold(name)} outcome.`,
       details,
     });
-    for (const rule of rules) edges.push({ to: target(rule.connector), ...outcome(label(rule), ruleDetails(rule)) });
+    for (const rule of rules)
+      edges.push({ to: target(rule.connector), ...outcome(label(rule), ruleDetails(rule, references)) });
     const otherwise = str(element.defaultConnectorLabel) ?? 'Default Outcome';
     edges.push({
       to: target(element.defaultConnector),
@@ -315,13 +372,15 @@ function walkPaths(
 export function screenFlowTestPlan(flowName: string, xml: string): ScreenFlowTestPlan {
   const flow = asRecord(asRecord(parser.parse(xml))?.Flow);
   if (!flow) throw new Error(`${flowName} is not a Flow metadata file.`);
+  const references = referencesOf(flow);
   const nodes = new Map<string, PlanNode>();
   for (const type of NODE_TYPES) {
     for (const element of asRecords(flow[type])) {
       const name = str(element.name);
-      if (name) nodes.set(name, { name, type, element, edges: edgesOf(type, element) });
+      if (name) nodes.set(name, { name, type, element, edges: edgesOf(type, element, references) });
     }
   }
+  const hasLoops = [...nodes.values()].some((node) => node.type === 'loops');
   const start = target(asRecord(flow.start)?.connector) ?? str(flow.startElementReference);
   const { paths, total, capped } = walkPaths(nodes, start);
 
@@ -331,7 +390,7 @@ export function screenFlowTestPlan(flowName: string, xml: string): ScreenFlowTes
     '',
     `Manual test plan for the screen Flow \`${flowName}\`, generated by \`sf flowcov scaffold\` from its metadata. Apex tests can't run a Flow with screens, so test it by hand: run it in a sandbox (from Flow Builder's Debug button, or wherever users launch it) once per path, and tick each step.`,
     '',
-    `${capped ? 'At least ' : ''}${total} path(s) through its screens, decision outcomes, and fault paths. Each loop's items are followed once.`,
+    `${capped ? 'At least ' : ''}${total} path(s) through its screens, decision outcomes, and fault paths.${hasLoops ? ' Each loop is followed once with several items and once with none.' : ''}`,
     '',
   ];
   paths.forEach((path, index) => {
