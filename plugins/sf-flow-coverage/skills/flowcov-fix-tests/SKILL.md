@@ -64,6 +64,9 @@ The result lists each created class with its TODOs:
 - A TODO with no `method` comes from the class header and applies to the whole class.
 - `kind` says what the TODO is about. See [references/todos.md](references/todos.md) for what to do with each kind.
 - Classes that already exist are listed under `skipped`. Work on those files as they are.
+- Screen Flows get a manual test plan instead of a class, listed under `testPlans`. Apex tests can't run a Flow with screens, so don't write or fix Apex for them. List their plan files in the report for a person to click through. Don't run `--force` over a plan someone has started ticking off.
+
+**Subflows that screen Flows call.** Apex tests can reach a screen Flow's logic through the autolaunched subflows it calls. Run `sf flowcov readiness --target-org <org> --json` and look at `screenFlows[].callees.subflows`. Each subflow with `"status": "uncovered"` has no test yet: scaffold it with `--flow <subflow>` and fix its test like any other.
 
 ## Step 3: Fill in the TODOs
 
@@ -118,3 +121,8 @@ Finish with a summary:
 | `Case_Flow_FlowTest` | Org change needed |                                                  | Field-level security on `Case.Secret__c` for the test user |
 
 Then show where coverage stands with `sf flowcov readiness --target-org <org>`, and list the org changes that would make the remaining tests pass.
+
+If screen Flows were involved, add:
+
+- the test plan files scaffold wrote, for a person to run
+- each screen Flow whose `screenFlows[].callees.logic` in the readiness JSON lists Get, Create, Update, or Delete Records, decisions, or assignments. No test can reach that logic while it sits in the screen Flow. Suggest moving it into an autolaunched subflow, which Apex tests can cover, but don't make that change: the Rules forbid changing Flows.
