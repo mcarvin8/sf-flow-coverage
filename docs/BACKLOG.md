@@ -18,38 +18,31 @@ Done: `readiness` reads `FlowSettings.enableFlowDeployAsActiveEnabled` and `Orga
 
 ## Scaffold: fewer TODOs
 
+These items are done as far as they're worth taking in `scaffold`. What each one still leaves as a TODO is listed under [Not planned](#not-planned): an agent with the `flowcov-fix-tests` skill fills those in from the Flow's metadata.
+
 ### 4. More entry-criteria formulas
 
-Entry criteria go through one condition engine: `AND`/`OR`/`NOT`/`IF`/`CASE`, comparisons with literals, other fields, `$User.Id`, and date functions, `$Record__Prior`, `TEXT`/`LEN`/`UPPER`/`LOWER`/`TRIM`/`VALUE` of a field, and fields up to five relationships away. Still left as TODOs:
-
-- Functions of functions (`LEN(TRIM({!$Record.Name}))`), functions of several fields, and `TEXT()` of a number field compared with digits.
-- Related fields on users (`{!$Record.Owner.Name}`), and paths through the same object twice (`Account.Parent.Type`), since a test inserts one record per parent object.
+Done: entry criteria go through one condition engine: `AND`/`OR`/`NOT`/`IF`/`CASE`, comparisons with literals, other fields, `$User.Id`, and date functions, `$Record__Prior`, `TEXT`/`LEN`/`UPPER`/`LOWER`/`TRIM`/`VALUE` of a field, and fields up to five relationships away. See [Scaffold gaps left to the agent skill](#not-planned) for what it leaves as TODOs.
 
 ### 5. More filter operators
 
-Every filter operator is handled, compared with a literal, another field, `$User.Id`, a constant or formula resource, `$Label`, a field of `$User`, `$Profile`, or `$Organization`, or a `$Setup` custom setting (the test inserts its org-wide default). Still left as TODOs:
-
-- `$Permission` (a test would need a permission set with the custom permission assigned), and variables, whose values the start element can't see.
+Done: every filter operator is handled, compared with a literal, another field, `$User.Id`, a constant or formula resource, `$Label`, a field of `$User`, `$Profile`, or `$Organization`, or a `$Setup` custom setting (the test inserts its org-wide default). See [Scaffold gaps left to the agent skill](#not-planned) for what it leaves as TODOs.
 
 ### 6. Deeper parent records
 
-Required and `IsNull false` lookups get parent records up to five levels deep, polymorphic lookups use the running user or the first object a test can insert, `Profile` lookups use the running user's profile, `Group` and `UserRole` lookups get a record inserted in `System.runAs` (no mixed DML), and `RecordType` and `BusinessHours` lookups read what the org has. Still left as TODOs, with a reason in the comment:
-
-- Required lookups that form a cycle (an object that requires another of its kind, or two objects that each require the other). Neither record can be saved first, so the test needs an existing record or an optional lookup.
-- Parents past five levels.
-- Queues as owners, which also need a `QueueSobject` for the object; owner lookups use the running user instead.
+Done: required and `IsNull false` lookups get parent records up to five levels deep, polymorphic lookups use the running user or the first object a test can insert, `Profile` lookups use the running user's profile, `Group` and `UserRole` lookups get a record inserted in `System.runAs` (no mixed DML), and `RecordType` and `BusinessHours` lookups read what the org has. See [Scaffold gaps left to the agent skill](#not-planned) for what it leaves as TODOs.
 
 ### 7. Real assertions
 
-Tests follow the Flow's elements and assert what it is certain to do: `$Record` fields, records it creates, output variables, and custom errors (with a second test that avoids the error). Decisions on formula resources, checkbox and picklist defaults, prior values, and empty lookups are decided. Next steps:
-
-- Steer a test down a branch it would otherwise skip, so the Flow's other elements get covered (for example the branch that creates a Task when a crew is too small). Needs the solver to work backwards through formula resources.
-- Assert updates to related records.
-- Follow loops.
+Done: tests follow the Flow's elements and assert what it is certain to do: `$Record` fields, records it creates, output variables, and custom errors (with a second test that avoids the error). Decisions on formula resources, checkbox and picklist defaults, prior values, and empty lookups are decided. See [Scaffold gaps left to the agent skill](#not-planned) for what it leaves as TODOs.
 
 ## Generated tests in real orgs
 
 Found by running generated tests in a large real org. Each one makes generated tests fail for reasons outside the Flow under test.
+
+### 28. Run the generated tests in a real org again
+
+Earlier runs in a large real org found items 16 to 24, the most useful fixes so far, and many of the failures left after them need a change in the org rather than in the test. Run `scaffold` and the generated tests there again on the current version, with the `flowcov-fix-tests` skill filling in TODOs, and sort what still fails into: failures the skill fixes, failures that need a change in the org, and failures that keep coming back and that neither fixes. Only the last group is worth building into `scaffold`, starting with the gaps under [Not planned](#not-planned) that it hits most often.
 
 ### 16. Report inaccessible fields
 
@@ -67,15 +60,13 @@ Done for Flows started from a test (autolaunched and scheduled):
 - Delete Records elements that find records by filters get a matching record inserted first, comparing with the inputs the test passes; filters it can't meet become a TODO. Deletes with a fault path or an Id filter are left alone.
 - Inputs a Send Email action sends to get `flowtest@example.com` (or the running user for `recipientId`), and so does the address field of an input record it sends to.
 
-Still open: record-triggered Flows that delete other records, and Send Email actions that send to a record a Get Records element finds.
-
 ### 19. Approval conflicts in other Flows' tests
 
 The update test of any Flow on an object fails with `ALREADY_IN_PROCESS` when other automation submits that object's records for approval both when they're created and when they're updated: the test's insert submits the record, and its update submits it again. Done: the update test of every record-triggered Flow on such an object gets a TODO naming that automation.
 
 ### 20. Email to record fields and email alerts
 
-Record-triggered Flows fail with "0 recipients" when a Send Email action sends to a field of `$Record` that the test leaves empty, or when an email alert's recipients (defined in its `WorkflowAlert` metadata: email fields, users, roles) resolve to no one. Done: the test record gets `flowtest@example.com` in each field of `$Record` (or of a parent record) a Send Email action sends to, and in each email field an email alert sends to, with user lookups set to the running user. Alerts are read with the Metadata API (`WorkflowAlert`); an alert that also sends to a user, role, group, the owner, or fixed addresses is left alone. Update tests get the addresses on insert too. A field it can't fill gets a TODO. Not covered: alerts that send to a contact lookup, and Send Email actions that send to a record a Get Records element finds.
+Record-triggered Flows fail with "0 recipients" when a Send Email action sends to a field of `$Record` that the test leaves empty, or when an email alert's recipients (defined in its `WorkflowAlert` metadata: email fields, users, roles) resolve to no one. Done: the test record gets `flowtest@example.com` in each field of `$Record` (or of a parent record) a Send Email action sends to, and in each email field an email alert sends to, with user lookups set to the running user. Alerts are read with the Metadata API (`WorkflowAlert`); an alert that also sends to a user, role, group, the owner, or fixed addresses is left alone. Update tests get the addresses on insert too. A field it can't fill gets a TODO.
 
 ### 21. Keep placeholder text out of Id fields
 
@@ -83,11 +74,11 @@ Done: the describe now records each object's Id and lookup fields (for objects i
 
 ### 22. Query everything a Flow reads from input records
 
-Done for fields read through a relationship (`input.Lookup__r.Field__c`): the test fills the lookups behind them with parent records it inserts (up to five deep), with a value in the field read, and `scaffold` describes the objects along the path. A path it can't fill gets a TODO. Still possible: a Flow that overwrites an input record with Get Records results that leave out a field it then reads, which is a problem in the Flow, not the test.
+Done for fields read through a relationship (`input.Lookup__r.Field__c`): the test fills the lookups behind them with parent records it inserts (up to five deep), with a value in the field read, and `scaffold` describes the objects along the path. A path it can't fill gets a TODO.
 
 ### 23. Record types: picklist values and availability
 
-Done for the record a test saves: the describe's record types (with `available` and the running user's default) are kept, and for objects with two or more record types the user can use and a restricted picklist, `scaffold` reads each record type's picklist values from the UI API. When the restricted picklist values a test saves aren't allowed by the default record type, the test sets a record type that allows them (on insert); when none does, or the criteria name a record type the user can't use, the test gets a TODO. Not covered: parent and input records.
+Done for the record a test saves: the describe's record types (with `available` and the running user's default) are kept, and for objects with two or more record types the user can use and a restricted picklist, `scaffold` reads each record type's picklist values from the UI API. When the restricted picklist values a test saves aren't allowed by the default record type, the test sets a record type that allows them (on insert); when none does, or the criteria name a record type the user can't use, the test gets a TODO.
 
 ### 24. Validation rules that need parent records, and scheduled Flows on an object
 
@@ -108,7 +99,7 @@ Done: `readiness` reads each active screen Flow's content from the org (one Tool
 
 ### 27. Manual test plans for screen Flows
 
-Done: `scaffold --flow <screen Flow>` writes a Markdown checklist, `flow-test-plans/<Flow>.md` (or `--test-plan-dir`), instead of skipping the Flow. It has one section per path through its screens, decision outcomes (with their conditions), wait events, and fault paths, worked out from the Flow's metadata. Each loop body is followed once, and a path that returns to an earlier screen ends there. Up to 25 paths are listed, and up to 1,000 are counted. Possible next steps: say which record field values meet a decision's conditions, and include screen Flows in `--uncovered`.
+Done: `scaffold --flow <screen Flow>` writes a Markdown checklist, `flow-test-plans/<Flow>.md` (or `--test-plan-dir`), instead of skipping the Flow. It has one section per path through its screens, decision outcomes (with their conditions), wait events, and fault paths, worked out from the Flow's metadata. Each loop body is followed once, and a path that returns to an earlier screen ends there. Up to 25 paths are listed, and up to 1,000 are counted.
 
 ## CI and reporting
 
@@ -141,6 +132,15 @@ When Flow Test Mode leaves beta, check whether its coverage can be queried or co
 ## Not planned
 
 Kept so the reasoning isn't lost if they come up again.
+
+- **Scaffold gaps left to the agent skill.** `scaffold` leaves a TODO for each of these, and the `flowcov-fix-tests` skill fills them in from the Flow's metadata faster than `scaffold` could learn each case. Build one into `scaffold` only if a real-org run (#28) shows it failing often in a way the skill can't fix:
+  - Entry criteria (#4): functions of functions (`LEN(TRIM({!$Record.Name}))`), functions of several fields, `TEXT()` of a number field compared with digits, related fields on users (`{!$Record.Owner.Name}`), and paths through the same object twice (`Account.Parent.Type`), since a test inserts one record per parent object.
+  - Filters (#5): `$Permission`, which needs a permission set with the custom permission assigned (a change in the org), and variables, whose values the start element can't see.
+  - Parent records (#6): required lookups that form a cycle (an object that requires another of its kind, or two objects that each require the other), which need an existing record or an optional lookup in the org; parents past five levels; and queues as owners, which also need a `QueueSobject` for the object (owner lookups use the running user instead).
+  - Assertions (#7): steering a test down a branch it would otherwise skip (this needs the solver to work backwards through formula resources, and only raises element coverage, which doesn't count toward the threshold), asserting updates to related records, and following loops.
+  - Test data (#18, #20, #23): record-triggered Flows that delete other records, Send Email actions that send to a record a Get Records element finds, email alerts that send to a contact lookup, and record types on parent and input records.
+  - Input records (#22): a Flow that overwrites an input record with Get Records results that leave out a field it then reads. That's a problem in the Flow, not the test.
+  - Test plans (#27): which record field values meet a decision's conditions, and screen Flows in `--uncovered`.
 
 - **10. Native GitHub Action.** `@salesforce/core` logs with pino, which breaks inside a bundled, frozen GitHub Action. The plugin already runs in any CI that has the Salesforce CLI.
 - **14. Core package.** Every useful result needs an authenticated org connection, which the CLI provides. Scripts that already have a connection can use the plugin's exported functions (`src/index.ts`); `OrgCoverageSource` only needs a Tooling API query function.
