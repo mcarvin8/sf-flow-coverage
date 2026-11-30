@@ -1,0 +1,152 @@
+import { EXECUTABLE_ELEMENT_TYPES } from './flowFingerprint.js';
+
+/**
+ * A Flow's elements and the connectors between them, enough to draw it. Built from the Tooling
+ * API's `Flow.Metadata` JSON (or a parsed metadata file), so it matches the version the org's
+ * coverage belongs to.
+ */
+export type FlowDiagramGraph = {
+  nodes: FlowDiagramNode[];
+  edges: FlowDiagramEdge[];
+};
+
+export type FlowDiagramNode = { name: string; label: string; type: string };
+
+/** `from` is `START` for the start element's connectors. */
+export type FlowDiagramEdge = { from: string; to: string; label?: string | undefined; fault?: boolean };
+
+/** Most elements drawn. Larger Flows are hard to read as a diagram, and GitHub stops rendering very large ones. */
+export const MAX_DIAGRAM_ELEMENTS = 60;
+
+export const START_NODE = 'START';
+
+type Rec = Record<string, unknown>;
+
+const asRecord = (value: unknown): Rec | undefined =>
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as Rec) : undefined;
+
+/** A metadata list, which an XML parser gives as a single object when it holds one entry. */
+const asRecords = (value: unknown): Rec[] =>
+  (Array.isArray(value) ? value : [value]).map(asRecord).filter((v): v is Rec => !!v);
+
+const str = (value: unknown): string | undefined =>
+  typeof value === 'string' && value.trim() ? value.trim() : undefined;
+
+const target = (connector: unknown): string | undefined => str(asRecord(connector)?.targetReference);
+
+const TYPE_LABELS: Record<string, string> = {
+  actionCalls: 'Action',
+  apexPluginCalls: 'Apex Plug-in',
+  assignments: 'Assignment',
+  collectionProcessors: 'Collection',
+  customErrors: 'Custom Error',
+  decisions: 'Decision',
+  loops: 'Loop',
+  orchestratedStages: 'Stage',
+  recordCreates: 'Create Records',
+  recordDeletes: 'Delete Records',
+  recordLookups: 'Get Records',
+  recordRollbacks: 'Roll Back Records',
+  recordUpdates: 'Update Records',
+  screens: 'Screen',
+  steps: 'Step',
+  subflows: 'Subflow',
+  transforms: 'Transform',
+  waits: 'Wait',
+};
+
+function edgesOf(type: string, name: string, element: Rec): FlowDiagramEdge[] {
+  const edges: Array<{ to: string | undefined; label?: string | undefined; fault?: boolean }> = [];
+  if (type === 'decisions') {
+    for (const rule of asRecords(element.rules)) {
+      edges.push({ to: target(rule.connector), label: str(rule.label) ?? str(rule.name) });
+    }
+    edges.push({
+      to: target(element.defaultConnector),
+      label: str(element.defaultConnectorLabel) ?? 'Default Outcome',
+    });
+  } else if (type === 'loops') {
+    edges.push({ to: target(element.nextValueConnector), label: 'For each item' });
+    edges.push({ to: target(element.noMoreValuesConnector), label: 'After last item' });
+  } else if (type === 'waits') {
+    for (const event of asRecords(element.waitEvents)) {
+      edges.push({ to: target(event.connector), label: str(event.label) ?? str(event.name) });
+    }
+    edges.push({ to: target(element.defaultConnector), label: str(element.defaultConnectorLabel) ?? 'Default Path' });
+  } else {
+    edges.push({ to: target(element.connector) });
+  }
+  const fault = target(element.faultConnector);
+  if (fault) edges.push({ to: fault, label: 'Fault', fault: true });
+  return edges.flatMap(({ to, ...rest }) => (to ? [{ ...rest, from: name, to }] : []));
+}
+
+/** The elements and connectors of a Flow version's metadata. */
+export function diagramGraphFromMetadata(metadata: unknown): FlowDiagramGraph {
+  const flow = asRecord(metadata) ?? {};
+  const nodes: FlowDiagramNode[] = [];
+  const edges: FlowDiagramEdge[] = [];
+  for (const type of EXECUTABLE_ELEMENT_TYPES) {
+    for (const element of asRecords(flow[type])) {
+      const name = str(element.name);
+      if (!name) continue;
+      nodes.push({ name, label: str(element.label) ?? name, type: TYPE_LABELS[type] ?? type });
+      edges.push(...edgesOf(type, name, element));
+    }
+  }
+  const start = asRecord(flow.start);
+  const first = target(start?.connector) ?? str(flow.startElementReference);
+  if (first) edges.push({ from: START_NODE, to: first });
+  for (const path of asRecords(start?.scheduledPaths)) {
+    const to = target(path.connector);
+    if (to) edges.push({ from: START_NODE, to, label: str(path.label) ?? str(path.name) });
+  }
+  // End elements in the JSON (END_ELEMENT_1) aren't drawn, so neither are connectors to them.
+  const known = new Set(nodes.map((node) => node.name));
+  return { nodes, edges: edges.filter((edge) => known.has(edge.to)) };
+}
+
+/** Text inside a quoted Mermaid label, with the characters that would end it escaped. */
+function mermaidText(text: string): string {
+  return text.replace(/"/g, '#quot;').replace(/</g, '#lt;').replace(/>/g, '#gt;').replace(/\s+/g, ' ');
+}
+
+function shape(node: FlowDiagramNode, text: string): string {
+  if (node.type === 'Decision') return `{"${text}"}`;
+  if (node.type === 'Loop') return `{{"${text}"}}`;
+  return `["${text}"]`;
+}
+
+/**
+ * A Mermaid flowchart of the Flow, each element marked as run by a test or not, for a pull
+ * request comment or job summary. Elements are marked with an icon as well as a color, so the
+ * diagram reads without color. Undefined when the Flow has more than `max` elements.
+ */
+export function coverageDiagram(
+  graph: FlowDiagramGraph,
+  coveredElementNames: readonly string[],
+  max = MAX_DIAGRAM_ELEMENTS,
+): string | undefined {
+  if (graph.nodes.length === 0 || graph.nodes.length > max) return undefined;
+  // FlowElementTestCoverage reports element names in lower case.
+  const covered = new Set(coveredElementNames.map((name) => name.toLowerCase()));
+  // Element API names can be Mermaid keywords (`end`), so nodes get ids of their own.
+  const ids = new Map(graph.nodes.map((node, index) => [node.name, `e${index}`]));
+  ids.set(START_NODE, 'start');
+  const lines = ['flowchart TD', '  start(["Start"])'];
+  for (const node of graph.nodes) {
+    const run = covered.has(node.name.toLowerCase());
+    const text = `${run ? '✅' : '❌'} ${mermaidText(node.type)}<br/>${mermaidText(node.label)}`;
+    lines.push(`  ${ids.get(node.name)}${shape(node, text)}:::${run ? 'covered' : 'uncovered'}`);
+  }
+  for (const edge of graph.edges) {
+    const arrow = edge.fault ? '-.->' : '-->';
+    const label = edge.label ? `|"${mermaidText(edge.label)}"|` : '';
+    lines.push(`  ${ids.get(edge.from)} ${arrow}${label} ${ids.get(edge.to)}`);
+  }
+  lines.push(
+    '  classDef covered fill:#dafbe1,stroke:#1a7f37,color:#1f2328',
+    '  classDef uncovered fill:#ffebe9,stroke:#cf222e,color:#1f2328,stroke-dasharray:5 3',
+  );
+  return lines.join('\n');
+}

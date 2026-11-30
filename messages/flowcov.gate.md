@@ -14,7 +14,7 @@ With --from, the gate also compares each changed Flow at --to with the org's ver
 
 To leave out Flows a team has chosen not to test yet, such as legacy Flows, list them in a `.flowcovignore` file in --project-dir or pass --exclude. Excluded Flows are skipped, with the pattern that matched them as the reason. Exclusions only affect the gate: Salesforce still counts every active Flow toward the org-wide total that `sf flowcov readiness` reports.
 
-For a Flow that tests run only in part, the --json output lists the elements no test runs, and a Flow that fails --min-element-coverage names them in its reason.
+For a Flow that tests run only in part, the --json output lists the elements no test runs, and a Flow that fails --min-element-coverage names them in its reason. With --output-format markdown, the report also draws each such Flow as a Mermaid diagram with every element marked as run by a test or not, which GitHub renders in pull request comments and job summaries (see --diagram).
 
 Exits with code 1 when any Flow fails.
 
@@ -35,6 +35,10 @@ Exits with code 1 when any Flow fails.
 - Skip legacy Flows, and print the results as Markdown for a pull request comment or job summary:
 
   <%= config.bin %> <%= command.id %> --target-org ci-sandbox --from origin/main --exclude "Legacy_*" --output-format markdown
+
+- Add a coverage diagram for every checked Flow to the job summary:
+
+  <%= config.bin %> <%= command.id %> --target-org ci-sandbox --from origin/main --output-format markdown --diagram all >> "$GITHUB_STEP_SUMMARY"
 
 - Check named Flows without git:
 
@@ -88,6 +92,14 @@ A pattern without "/" matches Flow API names, ignoring case; a pattern with "/" 
   Legacy_*
   Close_Old_Cases  # replaced by Case_Closure next release
   force-app/main/legacy/
+
+# flags.diagram.summary
+
+Which checked Flows to draw as coverage diagrams in the Markdown and JSON output.
+
+# flags.diagram.description
+
+"uncovered" draws the Flows some Apex test runs but not every element of, "all" draws every Flow the gate checks against the org's coverage, and "off" draws none. Each diagram is a Mermaid flowchart of the org's version of the Flow, with each element marked ✅ (run by a test) or ❌ (not run by any test), in a collapsed section of the Markdown report and in the `diagram` field of the --json output. Flows with more than 60 elements aren't drawn; the report lists their uncovered elements instead. The human output doesn't show diagrams. Drawing reuses the Flow content the gate already reads, so it adds no Tooling API queries for Flows tests run only in part.
 
 # error.noInput
 

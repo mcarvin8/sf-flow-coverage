@@ -1,3 +1,4 @@
+import { diagramGraphFromMetadata, type FlowDiagramGraph } from './coverageDiagram.js';
 import { calleesFromMetadata } from './flowCallees.js';
 import { type FlowFingerprint, fingerprintFromMetadata } from './flowFingerprint.js';
 import {
@@ -162,6 +163,11 @@ export class OrgCoverageSource implements CoverageSource {
   public async getFlowFingerprint(flowVersionId: string): Promise<FlowFingerprint | undefined> {
     const metadata = await this.readMetadata(flowVersionId);
     return metadata ? fingerprintFromMetadata(metadata) : undefined;
+  }
+
+  public async getFlowDiagramGraph(flowVersionId: string): Promise<FlowDiagramGraph | undefined> {
+    const metadata = await this.readMetadata(flowVersionId);
+    return metadata ? diagramGraphFromMetadata(metadata) : undefined;
   }
 
   public async getFlowCallees(flowVersionId: string): Promise<FlowCallees | undefined> {

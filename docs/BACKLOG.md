@@ -117,12 +117,7 @@ Done: `gate` skips Flows matched by a `.flowcovignore` file in the project direc
 
 ### 29. Coverage diagram in the gate's Markdown output
 
-Draw each changed Flow that tests run only in part as a Mermaid flowchart, colored by coverage: elements a test runs in one color, elements no test runs in another, so a reviewer sees which decision outcome or path has no test. Behind a flag such as `--diagram uncovered|all|off` on `gate --output-format markdown`; GitHub renders Mermaid in pull request comments and job summaries.
-
-- Build the diagram from the Flow's elements and connectors (the content check already parses the elements) and the element coverage `gate` already reads from `FlowTestCoverage`. Don't depend on another tool's Flow-to-Mermaid generator.
-- Put each diagram in a collapsed `<details>`, and above a size limit fall back to the list of uncovered elements: large Flows are unreadable as diagrams, and GitHub won't render very large Mermaid blocks.
-- Subflows get their own diagram, since coverage is recorded per Flow version.
-- Not a change diff: sfdx-hardis already posts a Flow diff diagram on pull requests, and the content check reports what changed in text.
+Done: `gate --output-format markdown` draws each changed Flow that tests run only in part as a Mermaid flowchart of the org's version, in a collapsed `<details>` under the results, with each element marked ✅ (run by a test) or ❌ (not run) by icon and color, decision outcome and wait event labels on the arrows, and fault paths dotted. `--diagram all` draws every checked Flow and `--diagram off` none; the diagram is also in `--json` (`flows[].diagram`). It's built from the Flow content the gate already reads, so Flows tests run in part cost no extra query. Flows with more than 60 elements aren't drawn; the report lists their uncovered elements instead. Possible next steps: drawing the subflows a changed Flow calls, and showing which decision outcomes ran if Salesforce ever reports them.
 
 ## Smaller items
 

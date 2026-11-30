@@ -56,6 +56,12 @@ export default class FlowcovGate extends SfCommand<GateResult> {
       options: ['warn', 'fail', 'off'] as const,
       default: 'warn',
     })(),
+    diagram: Flags.option({
+      summary: messages.getMessage('flags.diagram.summary'),
+      description: messages.getMessage('flags.diagram.description'),
+      options: ['uncovered', 'all', 'off'] as const,
+      default: 'uncovered',
+    })(),
     exclude: Flags.string({
       summary: messages.getMessage('flags.exclude.summary'),
       description: messages.getMessage('flags.exclude.description'),
@@ -100,6 +106,7 @@ export default class FlowcovGate extends SfCommand<GateResult> {
       contentCheck: flags['content-check'],
       screenFlowCheck: flags['screen-flow-check'],
       exclusions,
+      diagram: flags.diagram,
     });
 
     if (!result.passed) process.exitCode = 1;

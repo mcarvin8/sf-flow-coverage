@@ -138,6 +138,8 @@ sf flowcov gate --target-org ci-sandbox --from origin/main --output-format markd
 
 The exit code is the same as with the default output, and `--json` takes precedence over both.
 
+The gate's Markdown report also draws each changed Flow that tests run only in part as a Mermaid diagram, in a collapsed section under the results. Each element is marked ✅ when an Apex test runs it and ❌ when none does, so a reviewer can see which decision outcome or fault path still needs a test. GitHub renders the diagrams in pull request comments and job summaries. `--diagram all` draws every Flow the gate checks, and `--diagram off` none. Flows with more than 60 elements aren't drawn; the report lists their uncovered elements instead. The diagrams are also in the `diagram` field of the `--json` output.
+
 ## Test scaffolding
 
 `sf flowcov scaffold` reads each Flow's `.flow-meta.xml` from your project and writes `<Flow>_FlowTest.cls` to your default package directory's `main/default/classes` folder (or `--output-dir`).
@@ -217,7 +219,8 @@ Require Apex test coverage for every Flow a pull request changes.
 USAGE
   $ sf flowcov gate -o <value> [--json] [--flags-dir <value>] [--api-version <value>] [--from <value> | --flow
     <value>...] [--to <value>] [-d <value>] [--min-element-coverage <value>] [--content-check warn|fail|off]
-    [--screen-flow-check warn|fail|off] [--exclude <value>...] [--output-format human|markdown]
+    [--screen-flow-check warn|fail|off] [--diagram uncovered|all|off] [--exclude <value>...] [--output-format
+    human|markdown]
 
 FLAGS
   -d, --project-dir=<value>           [default: .] Git repository to read changed Flows from.
@@ -227,6 +230,9 @@ FLAGS
       --content-check=<option>        [default: warn] What to do when a changed Flow's content differs from the org's
                                       version.
                                       <options: warn|fail|off>
+      --diagram=<option>              [default: uncovered] Which checked Flows to draw as coverage diagrams in the
+                                      Markdown and JSON output.
+                                      <options: uncovered|all|off>
       --exclude=<value>...            Flow API name or file path pattern for a Flow the gate skips.
       --flow=<value>...               Flow API name to check. Use instead of --from to skip git.
       --from=<value>                  Git ref the pull request merges into (the gate compares from the merge base of
@@ -274,7 +280,9 @@ DESCRIPTION
   readiness` reports.
 
   For a Flow that tests run only in part, the --json output lists the elements no test runs, and a Flow that fails
-  --min-element-coverage names them in its reason.
+  --min-element-coverage names them in its reason. With --output-format markdown, the report also draws each such Flow
+  as a Mermaid diagram with every element marked as run by a test or not, which GitHub renders in pull request comments
+  and job summaries (see --diagram).
 
   Exits with code 1 when any Flow fails.
 
@@ -295,6 +303,11 @@ EXAMPLES
 
     $ sf flowcov gate --target-org ci-sandbox --from origin/main --exclude "Legacy_*" --output-format markdown
 
+  Add a coverage diagram for every checked Flow to the job summary:
+
+    $ sf flowcov gate --target-org ci-sandbox --from origin/main --output-format markdown --diagram all >> ^
+      "$GITHUB_STEP_SUMMARY"
+
   Check named Flows without git:
 
     $ sf flowcov gate --target-org ci-sandbox --flow Account_After_Save --flow Close_Cases
@@ -304,6 +317,15 @@ FLAG DESCRIPTIONS
 
     "warn" prints a warning, "fail" fails a Flow that would otherwise pass, and "off" skips the comparison (and its one
     Tooling API query per Flow). Only applies with --from.
+
+  --diagram=uncovered|all|off  Which checked Flows to draw as coverage diagrams in the Markdown and JSON output.
+
+    "uncovered" draws the Flows some Apex test runs but not every element of, "all" draws every Flow the gate checks
+    against the org's coverage, and "off" draws none. Each diagram is a Mermaid flowchart of the org's version of the
+    Flow, with each element marked ✅ (run by a test) or ❌ (not run by any test), in a collapsed section of the
+    Markdown report and in the `diagram` field of the --json output. Flows with more than 60 elements aren't drawn; the
+    report lists their uncovered elements instead. The human output doesn't show diagrams. Drawing reuses the Flow
+    content the gate already reads, so it adds no Tooling API queries for Flows tests run only in part.
 
   --exclude=<value>...  Flow API name or file path pattern for a Flow the gate skips.
 

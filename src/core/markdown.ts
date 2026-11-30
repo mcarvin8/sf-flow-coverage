@@ -176,5 +176,36 @@ export function gateMarkdown(result: GateResult): string {
   lines.push(...alert('WARNING', warnings));
   const review = screenFlowReviewNote(result);
   if (review) lines.push(...alert('NOTE', [review]));
+  lines.push(...diagramSection(result));
   return `${lines.join('\n').trimEnd()}\n`;
+}
+
+/** Most uncovered elements listed for a Flow too large to draw. */
+const MAX_LISTED_WITHOUT_DIAGRAM = 20;
+
+/** Each drawn Flow in a collapsed section, so large diagrams don't push the results off screen. */
+function diagramSection(result: GateResult): string[] {
+  const flows = result.flows.filter((f) => f.diagram || f.diagramNote);
+  if (flows.length === 0) return [];
+  const lines = [
+    '### Coverage diagrams',
+    '',
+    '✅ marks elements an Apex test runs and ❌ elements no test runs. Dotted arrows are fault paths.',
+    '',
+  ];
+  for (const flow of flows) {
+    const coverage =
+      flow.elementCoveragePercent === undefined ? '' : `: ${flow.elementCoveragePercent}% of elements run`;
+    lines.push('<details>', `<summary><code>${flow.flowName}</code>${coverage}</summary>`, '');
+    if (flow.diagram) {
+      lines.push('```mermaid', flow.diagram, '```');
+    } else {
+      lines.push(flow.diagramNote as string);
+      if (flow.uncoveredElements?.length) {
+        lines.push('', `Not run by any test: ${describeElements(flow.uncoveredElements, MAX_LISTED_WITHOUT_DIAGRAM)}.`);
+      }
+    }
+    lines.push('', '</details>', '');
+  }
+  return lines;
 }

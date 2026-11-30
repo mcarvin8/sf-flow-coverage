@@ -52,6 +52,9 @@ vi.mock('../../../src/core/orgCoverageSource.js', () => ({
     public async getFlowCallees(): Promise<FlowCallees | undefined> {
       return orgCallees.value;
     }
+    public async getFlowDiagramGraph() {
+      return { nodes: [{ name: 'A', label: 'Assign', type: 'Assignment' }], edges: [{ from: 'START', to: 'A' }] };
+    }
   },
 }));
 
@@ -283,6 +286,24 @@ describe('flowcov commands', { timeout: 30_000 }, () => {
       } finally {
         orgCallees.value = undefined;
       }
+    });
+
+    it('draws coverage diagrams in the Markdown output unless --diagram is off', async () => {
+      orgFlows.value = [coverage('Good', { coveredElementNames: ['a'] })];
+      const drawn = await FlowcovGate.run([
+        '--target-org',
+        testOrg.username,
+        '--flow',
+        'Good',
+        '--diagram',
+        'all',
+        '--output-format',
+        'markdown',
+      ]);
+      expect(drawn.flows[0].diagram).toContain('e0["✅ Assignment<br/>Assign"]:::covered');
+      expect(logged()).toContain('### Coverage diagrams');
+      const off = await FlowcovGate.run(['--target-org', testOrg.username, '--flow', 'Good', '--diagram', 'off']);
+      expect(off.flows[0].diagram).toBeUndefined();
     });
 
     it('passes named Flows that are covered', async () => {

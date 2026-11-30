@@ -222,6 +222,64 @@ describe('gateMarkdown', () => {
     expect(gateMarkdown(gate())).not.toContain('[!NOTE]');
   });
 
+  it('adds each coverage diagram in a collapsed section, or the uncovered elements when it was too large', () => {
+    const markdown = gateMarkdown(
+      gate({
+        passed: true,
+        flows: [
+          {
+            flowName: 'Drawn',
+            status: 'pass',
+            reason: 'Covered.',
+            elementCoveragePercent: 50,
+            tests: [],
+            diagram: 'flowchart TD\n  start(["Start"])',
+          },
+          {
+            flowName: 'Huge',
+            status: 'pass',
+            reason: 'Covered.',
+            tests: [],
+            diagramNote: 'Not drawn: 70 elements.',
+            uncoveredElements: [{ name: 'X', type: 'decision' }],
+          },
+          { flowName: 'Noted', status: 'pass', reason: 'Covered.', tests: [], diagramNote: 'Not drawn.' },
+        ],
+      }),
+    );
+    expect(markdown).toContain(`### Coverage diagrams
+
+✅ marks elements an Apex test runs and ❌ elements no test runs. Dotted arrows are fault paths.
+
+<details>
+<summary><code>Drawn</code>: 50% of elements run</summary>
+
+\`\`\`mermaid
+flowchart TD
+  start(["Start"])
+\`\`\`
+
+</details>
+
+<details>
+<summary><code>Huge</code></summary>
+
+Not drawn: 70 elements.
+
+Not run by any test: X (decision).
+
+</details>
+
+<details>
+<summary><code>Noted</code></summary>
+
+Not drawn.
+
+</details>
+`);
+    expect(gateMarkdown(gate())).not.toContain('Coverage diagrams');
+  });
+
   it('says when no Flows changed', () => {
     expect(gateMarkdown(gate({ passed: true, flows: [] }))).toBe(
       '## Flow coverage gate\n\nNo Flows changed. Nothing to check.\n',

@@ -1,4 +1,5 @@
 import { missingCoverageWarning } from './coverageCheck.js';
+import { coverageDiagram, MAX_DIAGRAM_ELEMENTS } from './coverageDiagram.js';
 import { describeElements, findUncoveredElements } from './elementCoverage.js';
 import { type Exclusion, exclusionReason, findExclusion } from './exclusions.js';
 import { screenFlowCallees, untestedSubflows } from './flowCallees.js';
@@ -16,6 +17,7 @@ import { getChangedFlowFiles, showFileAtRevision } from './git.js';
 import type {
   ContentCheck,
   CoverageSource,
+  DiagramMode,
   FlowCoverage,
   FlowMetadata,
   GateFlowResult,
@@ -61,6 +63,8 @@ export type GateOptions = {
   exclusions?: Exclusion[];
   /** What to do when a changed screen Flow calls a subflow no Apex test runs. Defaults to `warn`. */
   screenFlowCheck?: ScreenFlowCheck;
+  /** Which checked Flows to draw as coverage diagrams. Defaults to `off`. */
+  diagram?: DiagramMode;
 };
 
 function coverageOutcome(flow: FlowCoverage, minElementCoverage: number): Pick<GateFlowResult, 'status' | 'reason'> {
@@ -88,6 +92,28 @@ async function contentMismatch(
   const differences = compareFingerprints(candidate.fingerprint, orgFingerprint);
   if (differences.length === 0) return undefined;
   return `The org's version ${flow.versionNumber ?? '?'} differs from ${candidate.path ?? 'source'} (${differences.join('; ')}), so coverage may be stale. Deploy the branch, run Apex tests, then rerun the gate.`;
+}
+
+/**
+ * Draws the Flow with each element marked as run by a test or not, when `mode` asks for it: with
+ * `uncovered`, only Flows some test runs but not every element of.
+ */
+async function addDiagram(
+  source: CoverageSource,
+  flow: FlowCoverage,
+  result: GateFlowResult,
+  mode: DiagramMode,
+): Promise<void> {
+  if (mode === 'off' || !source.getFlowDiagramGraph) return;
+  // Only Flows some test runs have uncovered elements listed.
+  if (mode === 'uncovered' && (result.uncoveredElements?.length ?? 0) === 0) return;
+  const graph = await source.getFlowDiagramGraph(flow.flowVersionId);
+  if (!graph) return;
+  const diagram = coverageDiagram(graph, flow.coveredElementNames ?? []);
+  if (diagram) result.diagram = diagram;
+  else if (graph.nodes.length > MAX_DIAGRAM_ELEMENTS) {
+    result.diagramNote = `Not drawn: ${graph.nodes.length} elements is more than the ${MAX_DIAGRAM_ELEMENTS} a diagram shows.`;
+  }
 }
 
 /** The reason for a changed screen Flow, which the gate leaves for a person to test. */
@@ -173,6 +199,7 @@ export async function evaluateGate(options: GateOptions): Promise<GateResult> {
   const minElementCoverage = options.minElementCoverage ?? 0;
   const contentCheck = options.contentCheck ?? 'warn';
   const screenFlowCheck = options.screenFlowCheck ?? 'warn';
+  const diagram = options.diagram ?? 'off';
   const results: GateFlowResult[] = [];
   const toCheck: GateCandidate[] = [];
 
@@ -276,6 +303,7 @@ export async function evaluateGate(options: GateOptions): Promise<GateResult> {
           `This is a ${processTypeLabel(flow.processType)} process. ${PROCESS_BUILDER_ADVICE}`,
         ];
       }
+      await addDiagram(options.source, flow, result, diagram);
       results.push(result);
     }
   }
