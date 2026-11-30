@@ -69,24 +69,15 @@ For the Apex side of step 5, see [Alongside Apex coverage](#alongside-apex-cover
 
 ## How coverage is measured
 
-```mermaid
-flowchart TD
-    A["Flow version in the org"] --> B{"Process type counts?<br/>autolaunched, record-triggered,<br/>scheduled, platform event, Process Builder"}
-    B -- "No (screen Flows)" --> X["Not counted"]
-    B -- Yes --> C{"Which version?"}
-    C -- Active --> D{"Did any Apex test run it?"}
-    C -- "Latest inactive" --> E{"Did any Apex test run it?"}
-    C -- "Older inactive" --> X
-    D -- Yes --> COV["✅ Covered"]
-    D -- No --> UNC["❌ Uncovered"]
-    E -- Yes --> COV
-    E -- No --> X
-    COV --> F["Coverage % = Covered ÷ (Covered + Uncovered)"]
-    UNC --> F
-    F --> G{"At or above threshold?<br/>(75% by default)"}
-    G -- Yes --> OK["Flows can deploy as active"]
-    G -- No --> NO["Flows can't deploy as active"]
-```
+![Flow coverage = (C_active + C_latest) ÷ (C_active + C_latest + U_active) ≥ threshold (75%)](https://raw.githubusercontent.com/mcarvin8/sf-flow-coverage/main/docs/flow-coverage-formula.svg)
+
+| Term | Counts |
+| --- | --- |
+| C<sub>active</sub> | Active versions an Apex test ran |
+| C<sub>latest</sub> | Latest inactive versions an Apex test ran |
+| U<sub>active</sub> | Active versions no Apex test ran |
+
+Only counted process types are included (see below). Screen Flows, older inactive versions, and latest inactive versions no test ran are ignored, so they never lower the percentage. At or above the threshold, Flows can deploy as active.
 
 For example, an org with 8 active Flows that have a test, 2 active Flows without one, and 1 latest inactive version that has a test is at (8 + 1) ÷ (8 + 1 + 2) = **81.8%**. Element coverage doesn't change this number: a Flow counts as covered once any test runs it.
 
