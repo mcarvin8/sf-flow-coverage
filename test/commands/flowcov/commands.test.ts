@@ -10,13 +10,14 @@ import FlowcovReadiness from '../../../src/commands/flowcov/readiness.js';
 import FlowcovScaffold from '../../../src/commands/flowcov/scaffold.js';
 import FlowcovTransform from '../../../src/commands/flowcov/transform.js';
 import type { FlowFingerprint } from '../../../src/core/flowFingerprint.js';
-import type { FlowCoverage } from '../../../src/core/types.js';
+import type { ActiveFlowVersion, FlowCoverage } from '../../../src/core/types.js';
 import { flowXml, TempGitRepo } from '../../gitRepo.js';
 import { coverage, FIXTURE_PROJECT } from '../../helpers.js';
 
 const orgFlows = vi.hoisted(() => ({ value: [] as FlowCoverage[] }));
 const orgFingerprints = vi.hoisted(() => ({ value: {} as Record<string, FlowFingerprint> }));
 const orgHasCoverage = vi.hoisted(() => ({ value: true }));
+const orgScreenFlows = vi.hoisted(() => ({ value: [] as ActiveFlowVersion[] }));
 const orgDescribes = vi.hoisted(() => ({ value: {} as Record<string, Array<Record<string, unknown>>> }));
 const orgSettings = vi.hoisted(() => ({ deployAsActive: undefined as boolean | undefined, isSandbox: false }));
 
@@ -43,6 +44,9 @@ vi.mock('../../../src/core/orgCoverageSource.js', () => ({
     }
     public async hasAnyFlowCoverage(): Promise<boolean> {
       return orgHasCoverage.value;
+    }
+    public async listActiveScreenFlows(): Promise<ActiveFlowVersion[]> {
+      return orgScreenFlows.value;
     }
   },
 }));
@@ -211,6 +215,19 @@ describe('flowcov commands', { timeout: 30_000 }, () => {
       }
     });
 
+    it('lists screen Flows in their own table', async () => {
+      orgFlows.value = [coverage('Covered')];
+      orgScreenFlows.value = [{ flowName: 'Intake', versionNumber: 2 }];
+      try {
+        const result = await FlowcovReadiness.run(['--target-org', testOrg.username, '--project-dir', out]);
+        expect(result.screenFlows).toEqual([{ flowName: 'Intake', versionNumber: 2 }]);
+        expect(tableRows()).toContainEqual({ Flow: 'Intake', Version: 2 });
+        expect(logged()).toContain("1 active screen Flow(s) aren't part of the coverage above.");
+      } finally {
+        orgScreenFlows.value = [];
+      }
+    });
+
     it('prints no tables for an org without Flows', async () => {
       orgFlows.value = [];
       await FlowcovReadiness.run(['--target-org', testOrg.username, '--project-dir', out]);
@@ -229,6 +246,18 @@ describe('flowcov commands', { timeout: 30_000 }, () => {
     });
 
     afterAll(() => repo.remove());
+
+    it('leaves changed screen Flows for review without failing', async () => {
+      orgFlows.value = [coverage('Intake', { processType: 'Flow', versionNumber: 3 })];
+      const result = await FlowcovGate.run(['--target-org', testOrg.username, '--flow', 'Intake']);
+      expect(result.passed).toBe(true);
+      expect(result.flows[0]).toMatchObject({ status: 'review', versionNumber: 3 });
+      expect(tableRows()).toEqual([
+        { Flow: 'Intake', Result: 'REVIEW', 'Element Coverage': '', Reason: expect.stringContaining('Screen Flow') },
+      ]);
+      expect(logged()).toContain('1 changed screen Flow(s) need testing by hand (Result REVIEW).');
+      expect(process.exitCode).toBeUndefined();
+    });
 
     it('passes named Flows that are covered', async () => {
       orgFlows.value = [coverage('Good')];

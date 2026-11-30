@@ -29,6 +29,18 @@ export function processTypeLabel(processType: string): string {
 export const PROCESS_BUILDER_ADVICE =
   'Salesforce no longer supports Process Builder. Migrate processes to Flows with the Migrate to Flow tool in Setup rather than writing tests for them; each migrated Flow still needs an Apex test.';
 
+/** The process type of screen Flows. */
+export const SCREEN_FLOW_PROCESS_TYPE = 'Flow';
+
+/** True for screen Flows, which don't count toward deploy-as-active coverage and which Apex tests can't run. */
+export function isScreenFlow(processType: string | undefined): boolean {
+  return processType?.toLowerCase() === SCREEN_FLOW_PROCESS_TYPE.toLowerCase();
+}
+
+/** Why screen Flows get no automated coverage, and what to do instead. */
+export const SCREEN_FLOW_ADVICE =
+  "Screen Flows don't count toward deploy-as-active coverage, and Apex tests can't run a Flow with screens, so no automated test covers them. Test them by hand, and move logic that doesn't need screens into autolaunched subflows, which Apex tests can cover.";
+
 export function isCountedProcessType(processType: string | undefined): boolean {
   if (!processType) return false;
   const lower = processType.toLowerCase();

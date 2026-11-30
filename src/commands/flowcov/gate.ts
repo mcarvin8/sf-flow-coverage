@@ -2,7 +2,7 @@ import { Messages, SfError } from '@salesforce/core';
 import { Flags, SfCommand } from '@salesforce/sf-plugins-core';
 
 import { readIgnoreFile } from '../../core/exclusions.js';
-import { collectChangedFlows, evaluateGate, type GateCandidate } from '../../core/gate.js';
+import { collectChangedFlows, evaluateGate, type GateCandidate, screenFlowReviewNote } from '../../core/gate.js';
 import { gateMarkdown, OUTPUT_FORMATS } from '../../core/markdown.js';
 import { OrgCoverageSource } from '../../core/orgCoverageSource.js';
 import { toolingQuery } from '../../core/toolingQuery.js';
@@ -118,6 +118,8 @@ export default class FlowcovGate extends SfCommand<GateResult> {
       for (const warning of flow.warnings ?? []) this.warn(`${flow.flowName}: ${warning}`);
     }
     for (const warning of result.warnings) this.warn(warning);
+    const review = screenFlowReviewNote(result);
+    if (review) this.log(review);
 
     if (result.passed) {
       this.logSuccess(`Flow coverage gate passed for ${result.flows.length} Flow(s).`);

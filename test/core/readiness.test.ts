@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildReadinessReport, coverageLines } from '../../src/core/readiness.js';
+import { buildReadinessReport, coverageLines, screenFlowNote } from '../../src/core/readiness.js';
 import { coverage, fakeSource } from '../helpers.js';
 
 describe('buildReadinessReport', () => {
@@ -32,6 +32,36 @@ describe('buildReadinessReport', () => {
       ['D_Uncovered', 0],
       ['A_Covered', 0],
     ]);
+  });
+
+  it('lists active screen Flows, most-changed first, without counting them', async () => {
+    const source = {
+      ...fakeSource([coverage('Counted')]),
+      listActiveScreenFlows: async () => [
+        { flowName: 'B_Screen', versionNumber: 1 },
+        { flowName: 'A_Screen', versionNumber: 2 },
+        { flowName: 'C_Screen', versionNumber: 1 },
+      ],
+    };
+    const result = await buildReadinessReport({ source, churn: new Map([['C_Screen', 4]]) });
+    expect(result.totalFlows).toBe(1);
+    expect(result.coveragePercent).toBe(100);
+    expect(result.screenFlows).toEqual([
+      { flowName: 'C_Screen', versionNumber: 1, changes: 4 },
+      { flowName: 'A_Screen', versionNumber: 2, changes: 0 },
+      { flowName: 'B_Screen', versionNumber: 1, changes: 0 },
+    ]);
+    expect(screenFlowNote(result)).toMatch(
+      /^3 active screen Flow\(s\) aren't part of the coverage above\. Screen Flows/,
+    );
+
+    const withoutGit = await buildReadinessReport({ source });
+    expect(withoutGit.screenFlows.map((f) => [f.flowName, f.changes])).toEqual([
+      ['A_Screen', undefined],
+      ['B_Screen', undefined],
+      ['C_Screen', undefined],
+    ]);
+    expect((await buildReadinessReport({ source: fakeSource([]) })).screenFlows).toEqual([]);
   });
 
   it('is ready at the threshold and leaves changes undefined without git', async () => {
@@ -126,6 +156,7 @@ describe('coverageLines', () => {
     processBuilderProcesses: 0,
     warnings: [],
     flows: [],
+    screenFlows: [],
   };
 
   it('shows one line when no inactive version has coverage', () => {

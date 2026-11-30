@@ -17,6 +17,7 @@ const readiness = (overrides: Partial<ReadinessResult> = {}): ReadinessResult =>
   flowsNeeded: 1,
   processBuilderProcesses: 0,
   warnings: [],
+  screenFlows: [],
   flows: [
     {
       flowName: 'Close_Cases',
@@ -113,6 +114,24 @@ ${ELEMENT_COVERAGE_NOTE}
     );
   });
 
+  it('lists screen Flows with how many there are and why they have no coverage', () => {
+    const markdown = readinessMarkdown(
+      readiness({
+        screenFlows: [
+          { flowName: 'Intake', versionNumber: 3, changes: 5 },
+          { flowName: 'Survey', changes: 0 },
+        ],
+      }),
+    );
+    expect(markdown).toContain(
+      "### Screen Flows (2)\n\n2 active screen Flow(s) aren't part of the coverage above. Screen Flows don't count",
+    );
+    expect(markdown).toContain(
+      '| Flow | Version | Changes |\n| --- | --- | --- |\n| `Intake` | 3 | 5 |\n| `Survey` |  | 0 |\n',
+    );
+    expect(readinessMarkdown(readiness({ screenFlows: [{ flowName: 'Intake' }] }))).toContain('| Flow | Version |\n');
+  });
+
   it('reports an org without Flows', () => {
     expect(readinessMarkdown(readiness({ flows: [], totalFlows: 0, coveredFlows: 0, ready: true }))).not.toContain(
       '###',
@@ -162,6 +181,20 @@ describe('gateMarkdown', () => {
     expect(markdown).toContain('**Passed** for 1 Flow(s).\n\nEach Flow needs 60% element coverage.');
     expect(markdown).toContain('| Line one line two |');
     expect(markdown).toContain('> [!WARNING]\n> - `Good`: Stale.\n> - No Flow coverage at all.\n');
+  });
+
+  it('notes changed screen Flows that need testing by hand', () => {
+    const markdown = gateMarkdown(
+      gate({
+        passed: true,
+        flows: [{ flowName: 'Intake', status: 'review', reason: 'Screen Flow.', tests: [] }],
+      }),
+    );
+    expect(markdown).toContain('| `Intake` | REVIEW |  | Screen Flow. |');
+    expect(markdown).toContain(
+      "> [!NOTE]\n> 1 changed screen Flow(s) need testing by hand (Result REVIEW). They don't fail the gate.\n",
+    );
+    expect(gateMarkdown(gate())).not.toContain('[!NOTE]');
   });
 
   it('says when no Flows changed', () => {

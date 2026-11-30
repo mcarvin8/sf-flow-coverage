@@ -102,7 +102,7 @@ Screen Flows (`Flow` process type) don't count toward deploy-as-active coverage,
 
 ### 25. List screen Flows in readiness and gate
 
-`readiness` leaves screen Flows out without saying so. List the active ones in their own section, ranked by git churn like uncovered Flows, labeled as not counted and not testable from Apex, with a count in the summary. `gate` reports a changed screen Flow as needing manual review instead of skipping it silently, in the table and in `--output-format markdown`. Neither changes pass or fail.
+Done: `readiness` lists active screen Flows in their own table (`screenFlows` in `--json`), ranked by git churn, with a note saying how many there are and why no automated test covers them. `gate` gives a changed active screen Flow the result `REVIEW` instead of `SKIP`, with a note under the results; `REVIEW` doesn't fail the gate. Draft screen Flows are still skipped.
 
 ### 26. Coverage of what screen Flows call
 

@@ -77,6 +77,18 @@ export type CoverageSource = {
    * the source can't tell.
    */
   countCoveredInactiveVersions?(): Promise<number | undefined>;
+  /**
+   * Every active screen Flow version. Screen Flows don't count toward the requirement and Apex
+   * tests can't run them; they're listed so the gap is visible.
+   */
+  listActiveScreenFlows?(): Promise<ActiveFlowVersion[]>;
+};
+
+/** An active Flow version, without coverage. */
+export type ActiveFlowVersion = {
+  /** Flow API name, prefixed with `namespace__` for managed Flows. */
+  flowName: string;
+  versionNumber?: number;
 };
 
 /** Runs a Tooling API SOQL query and returns every record (all pages). */
@@ -136,6 +148,12 @@ export type ReadinessFlow = {
   uncoveredElements?: UncoveredElement[];
 };
 
+/** An active screen Flow, which no Apex test can run. */
+export type ReadinessScreenFlow = ActiveFlowVersion & {
+  /** Commits that touched the Flow's source file, when the project is a git repo. */
+  changes?: number;
+};
+
 export type ReadinessResult = {
   threshold: number;
   /** True when no threshold was given, so the usual 75% was used. Production can set another. */
@@ -168,9 +186,15 @@ export type ReadinessResult = {
   warnings: string[];
   /** Uncovered first (most-changed first), then covered. */
   flows: ReadinessFlow[];
+  /**
+   * Active screen Flows, most-changed first. They don't count toward the threshold and no Apex
+   * test can run them, so they need testing by hand.
+   */
+  screenFlows: ReadinessScreenFlow[];
 };
 
-export type GateStatus = 'pass' | 'fail' | 'skip';
+/** `review`: a changed screen Flow, which no Apex test can run; it doesn't fail the gate. */
+export type GateStatus = 'pass' | 'fail' | 'skip' | 'review';
 
 export type GateFlowResult = {
   flowName: string;
