@@ -108,6 +108,42 @@ const OPERATORS: Record<string, string> = {
   NotIn: 'is not one of',
 };
 
+const article = (word: string): string => (/^[AEIOU]/i.test(word) ? 'an' : 'a');
+
+/** Operators with an opposite, for spelling out the default outcome of a one-condition decision. */
+const OPPOSITES: Record<string, string> = {
+  EqualTo: 'NotEqualTo',
+  NotEqualTo: 'EqualTo',
+  GreaterThan: 'LessThanOrEqualTo',
+  LessThanOrEqualTo: 'GreaterThan',
+  LessThan: 'GreaterThanOrEqualTo',
+  GreaterThanOrEqualTo: 'LessThan',
+  In: 'NotIn',
+  NotIn: 'In',
+};
+
+/** The condition that holds when `condition` doesn't, or undefined when it has no simple opposite. */
+function opposite(condition: Rec): Rec | undefined {
+  const operator = str(condition.operator) ?? '';
+  if (operator === 'IsNull') {
+    const empty = str(asRecord(condition.rightValue)?.booleanValue) !== 'false';
+    return { ...condition, rightValue: { booleanValue: empty ? 'false' : 'true' } };
+  }
+  const flipped = OPPOSITES[operator];
+  return flipped ? { ...condition, operator: flipped } : undefined;
+}
+
+/**
+ * What makes a decision take its default outcome: the opposite of its only condition when it has
+ * one outcome with one condition, else that none of the other outcomes match.
+ */
+function defaultDetails(rules: Rec[], references: References): string[] {
+  if (rules.length === 0) return [];
+  const conditions = asRecords(rules[0].conditions);
+  const inverse = rules.length === 1 && conditions.length === 1 ? opposite(conditions[0]) : undefined;
+  return inverse ? [describeCondition(inverse, references)] : ['None of the other outcomes match.'];
+}
+
 /** What a decision can refer to, in words a tester knows: Get Records results and screen inputs. */
 type Reference = { kind: 'lookup'; label: string; object?: string; single: boolean } | { kind: 'input'; label: string };
 
@@ -167,7 +203,7 @@ function describeCondition(condition: Rec, references: References): string {
     const lookup = references.get(reference);
     if (lookup?.kind === 'lookup') {
       const object = lookup.object ? `${lookup.object} ` : '';
-      const found = lookup.single ? `${/^[AEIOU]/i.test(object) ? 'an' : 'a'} ${object}record` : `${object}records`;
+      const found = lookup.single ? `${article(object || 'record')} ${object}record` : `${object}records`;
       return `${bold(lookup.label)} finds ${empty ? `no ${object}${lookup.single ? 'record' : 'records'}` : found}`;
     }
     return `${describeReference(reference, references)} is ${empty ? 'empty' : 'not empty'}`;
@@ -205,7 +241,7 @@ function edgesOf(type: NodeType, element: Rec, references: References): Edge[] {
     const otherwise = str(element.defaultConnectorLabel) ?? 'Default Outcome';
     edges.push({
       to: target(element.defaultConnector),
-      ...outcome(otherwise, rules.length > 0 ? ['None of the other outcomes match.'] : []),
+      ...outcome(otherwise, defaultDetails(rules, references)),
     });
   } else if (type === 'loops') {
     edges.push({
@@ -288,11 +324,16 @@ function stepFor(node: PlanNode): Step | undefined {
       return { text: `Screen ${name} shows. Check its text and fields.`, details: screenDetails(element) };
     case 'decisions':
       return undefined;
-    case 'recordLookups':
+    case 'recordLookups': {
+      if (str(element.getFirstRecordOnly) === 'true') {
+        const record = object ? `${article(object)} ${object} record` : 'a record';
+        return { text: `${name} gets ${record}. Check it finds the one you expect.`, details: [] };
+      }
       return {
         text: `${name} gets ${object ? `${object} records` : 'records'}. Check it finds the ones you expect.`,
         details: [],
       };
+    }
     case 'recordCreates':
       return {
         text: `${name} creates ${object ? `${object} records` : 'records'}. Check the new records.`,

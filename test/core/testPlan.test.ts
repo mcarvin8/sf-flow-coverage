@@ -199,6 +199,52 @@ describe('screenFlowTestPlan', () => {
     );
   });
 
+  it('spells out the default outcome of a one-condition decision as its opposite', () => {
+    const decision = (name: string, condition: string): string =>
+      `<decisions><name>${name}</name><label>${name}</label><defaultConnectorLabel>Else</defaultConnectorLabel>
+        <rules><name>Yes</name><label>Yes</label><conditions>${condition}</conditions></rules></decisions>`;
+    const chain = (conditions: string[]): string =>
+      `<start>${to('D0')}</start>` +
+      conditions
+        .map((condition, i) =>
+          decision(`D${i}`, condition).replace(
+            '<defaultConnectorLabel>',
+            `<defaultConnector><targetReference>D${i + 1}</targetReference></defaultConnector><defaultConnectorLabel>`,
+          ),
+        )
+        .join('');
+    const plan = screenFlowTestPlan(
+      'Opposites',
+      flow(
+        chain([
+          '<leftValueReference>A</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>x</stringValue></rightValue>',
+          '<leftValueReference>B</leftValueReference><operator>GreaterThan</operator><rightValue><numberValue>5</numberValue></rightValue>',
+          '<leftValueReference>C</leftValueReference><operator>IsNull</operator><rightValue><booleanValue>true</booleanValue></rightValue>',
+          '<leftValueReference>E</leftValueReference><operator>Contains</operator><rightValue><stringValue>y</stringValue></rightValue>',
+        ]),
+      ),
+    );
+    const last = sections(plan.markdown).at(-1)?.lines ?? [];
+    expect(last.filter((line) => line.startsWith('  - '))).toEqual([
+      '  - A does not equal "x"',
+      '  - B is at most 5',
+      '  - C is not empty',
+      '  - None of the other outcomes match.',
+    ]);
+  });
+
+  it('says a Get Records that keeps the first record gets one record', () => {
+    const plan = screenFlowTestPlan(
+      'One',
+      flow(`
+        <start>${to('Case')}</start>
+        <recordLookups><name>Case</name><label>Get Case</label><object>Case</object><getFirstRecordOnly>true</getFirstRecordOnly>${to('Any')}</recordLookups>
+        <recordLookups><name>Any</name><label>Get Any</label><getFirstRecordOnly>true</getFirstRecordOnly></recordLookups>`),
+    );
+    expect(plan.markdown).toContain('- [ ] **Get Case** gets a Case record. Check it finds the one you expect.');
+    expect(plan.markdown).toContain('- [ ] **Get Any** gets a record. Check it finds the one you expect.');
+  });
+
   it('follows a loop body once, and ends a path that goes back to a screen', () => {
     const plan = screenFlowTestPlan(
       'Loops',
