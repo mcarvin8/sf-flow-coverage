@@ -8,17 +8,21 @@ import { EXECUTABLE_ELEMENT_TYPES } from './flowFingerprint.js';
 export type FlowDiagramGraph = {
   nodes: FlowDiagramNode[];
   edges: FlowDiagramEdge[];
+  /** What starts the Flow, such as `Installation__c created or updated, before save`. */
+  trigger?: string;
 };
 
 export type FlowDiagramNode = { name: string; label: string; type: string };
 
-/** `from` is `START` for the start element's connectors. */
+/** `from` is `START` for the start element's connectors; `to` is `END` where a path ends the Flow. */
 export type FlowDiagramEdge = { from: string; to: string; label?: string | undefined; fault?: boolean };
 
 /** Most elements drawn. Larger Flows are hard to read as a diagram, and GitHub stops rendering very large ones. */
 export const MAX_DIAGRAM_ELEMENTS = 60;
 
 export const START_NODE = 'START';
+
+export const END_NODE = 'END';
 
 type Rec = Record<string, unknown>;
 
@@ -78,7 +82,35 @@ function edgesOf(type: string, name: string, element: Rec): FlowDiagramEdge[] {
   }
   const fault = target(element.faultConnector);
   if (fault) edges.push({ to: fault, label: 'Fault', fault: true });
-  return edges.flatMap(({ to, ...rest }) => (to ? [{ ...rest, from: name, to }] : []));
+  // A connector with no target ends the Flow there.
+  return edges.map(({ to, ...rest }) => ({ ...rest, from: name, to: to ?? END_NODE }));
+}
+
+const RECORD_TRIGGERS: Record<string, string> = {
+  Create: 'created',
+  Update: 'updated',
+  CreateAndUpdate: 'created or updated',
+  Delete: 'deleted',
+};
+
+const TRIGGER_TIMES: Record<string, string> = {
+  RecordBeforeSave: 'before save',
+  RecordAfterSave: 'after save',
+  RecordBeforeDelete: 'before delete',
+};
+
+/** What starts the Flow, in words, from its start element. */
+function triggerOf(flow: Rec, start: Rec | undefined): string | undefined {
+  const triggerType = str(start?.triggerType);
+  const object = str(start?.object);
+  if (triggerType && TRIGGER_TIMES[triggerType]) {
+    const event = RECORD_TRIGGERS[str(start?.recordTriggerType) ?? ''] ?? 'saved';
+    return `${object ?? 'Record'} ${event}, ${TRIGGER_TIMES[triggerType]}`;
+  }
+  if (triggerType === 'Scheduled') return object ? `Scheduled, for ${object} records` : 'Scheduled';
+  if (triggerType === 'PlatformEvent') return `Platform event${object ? ` ${object}` : ''}`;
+  const processType = str(flow.processType);
+  return processType === 'AutoLaunchedFlow' ? 'Autolaunched' : processType;
 }
 
 /** The elements and connectors of a Flow version's metadata. */
@@ -101,9 +133,16 @@ export function diagramGraphFromMetadata(metadata: unknown): FlowDiagramGraph {
     const to = target(path.connector);
     if (to) edges.push({ from: START_NODE, to, label: str(path.label) ?? str(path.name) });
   }
-  // End elements in the JSON (END_ELEMENT_1) aren't drawn, so neither are connectors to them.
-  const known = new Set(nodes.map((node) => node.name));
-  return { nodes, edges: edges.filter((edge) => known.has(edge.to)) };
+  // The JSON connects ends of paths to end elements (END_ELEMENT_1) that the XML leaves out;
+  // both are drawn as an end.
+  const known = new Set([...nodes.map((node) => node.name), END_NODE]);
+  const graph: FlowDiagramGraph = {
+    nodes,
+    edges: edges.map((edge) => (known.has(edge.to) ? edge : { ...edge, to: END_NODE })),
+  };
+  const trigger = triggerOf(flow, start);
+  if (trigger) graph.trigger = trigger;
+  return graph;
 }
 
 /** Text inside a quoted Mermaid label, with the characters that would end it escaped. */
@@ -133,20 +172,29 @@ export function coverageDiagram(
   // Element API names can be Mermaid keywords (`end`), so nodes get ids of their own.
   const ids = new Map(graph.nodes.map((node, index) => [node.name, `e${index}`]));
   ids.set(START_NODE, 'start');
-  const lines = ['flowchart TD', '  start(["Start"])'];
+  const start = graph.trigger ? `Start<br/>${mermaidText(graph.trigger)}` : 'Start';
+  const lines = ['flowchart TD', `  start(["${start}"])`];
   for (const node of graph.nodes) {
     const run = covered.has(node.name.toLowerCase());
     const text = `${run ? '✅' : '❌'} ${mermaidText(node.type)}<br/>${mermaidText(node.label)}`;
     lines.push(`  ${ids.get(node.name)}${shape(node, text)}:::${run ? 'covered' : 'uncovered'}`);
   }
+  // Each path end gets an end node of its own, so arrows don't cross the diagram to reach one.
+  let ends = 0;
   for (const edge of graph.edges) {
     const arrow = edge.fault ? '-.->' : '-->';
     const label = edge.label ? `|"${mermaidText(edge.label)}"|` : '';
-    lines.push(`  ${ids.get(edge.from)} ${arrow}${label} ${ids.get(edge.to)}`);
+    let to = ids.get(edge.to);
+    if (edge.to === END_NODE) {
+      to = `stop${ends++}`;
+      lines.push(`  ${to}(("End")):::stop`);
+    }
+    lines.push(`  ${ids.get(edge.from)} ${arrow}${label} ${to}`);
   }
   lines.push(
     '  classDef covered fill:#dafbe1,stroke:#1a7f37,color:#1f2328',
     '  classDef uncovered fill:#ffebe9,stroke:#cf222e,color:#1f2328,stroke-dasharray:5 3',
   );
+  if (ends > 0) lines.push('  classDef stop fill:#eaeef2,stroke:#59636e,color:#1f2328');
   return lines.join('\n');
 }
