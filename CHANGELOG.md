@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.10.0...v0.11.0) (2026-11-30)
+
+
+### Features
+
+* **scaffold:** write manual test plans for screen Flows ([#66](https://github.com/mcarvin8/sf-flow-coverage/issues/66)) ([7f661b0](https://github.com/mcarvin8/sf-flow-coverage/commit/7f661b0f5b7a6d280db3fbcb35180e18aeef60ed))
+
 ## [0.10.0](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.9.3...v0.10.0) (2026-11-30)
 
 
