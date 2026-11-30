@@ -79,7 +79,7 @@ For the Apex side of step 5, see [Alongside Apex coverage](#alongside-apex-cover
 
 `sf flowcov readiness` reports the org-wide percentage against the threshold and how many more Flows need a test to reach it. Uncovered Flows are ranked by how often their source file changed in git (run it from your Salesforce DX repo, or pass `--project-dir`), so the Flows most likely to be deployed next are at the top. Covered Flows list the Apex test methods that run them, their element coverage, and the elements no test runs yet. Process Builder processes are labeled, with a suggestion to migrate them to Flows (Salesforce no longer supports Process Builder) rather than write tests for them.
 
-Active screen Flows get their own list, ranked by changes the same way. They don't count toward the threshold, and no Apex test can run a Flow with screens (Flow Test Mode doesn't support them either), so nothing tests them automatically. The list shows how many need testing by hand. Moving logic that doesn't need screens into autolaunched subflows lets Apex tests cover it.
+Active screen Flows get their own list, ranked by changes the same way. They don't count toward the threshold, and no Apex test can run a Flow with screens (Flow Test Mode doesn't support them either), so nothing tests them automatically. The list shows how many need testing by hand, and for each one, what tests can reach: the subflows it calls and whether a test runs each, and the invocable Apex classes it calls with their line coverage. It also lists the logic in the screen Flow itself (Get, Create, Update, and Delete Records, decisions, and assignments). No test can reach that logic until it moves into an autolaunched subflow, which then counts toward the threshold and can be scaffolded. Reading what each screen Flow calls takes one Tooling API query per screen Flow.
 
 It also reads whether **Deploy processes and flows as active** is already on and says what to do: turn it on once production is ready, or keep coverage up so deployments of active Flows keep working. The setting only affects production, so in a sandbox or scratch org the report points you to production instead.
 
@@ -87,7 +87,7 @@ Pass `--fail-if-not-ready` to exit with code 1 below the threshold. For CI, see 
 
 ## Pull request gate
 
-`sf flowcov gate` checks every active autolaunched Flow or process that changed between `--from` and `--to` and fails if no Apex test runs it. Add `--min-element-coverage` to also require a share of each Flow's elements to be covered. Drafts and other Flows that don't count are skipped. A changed screen Flow gets the result `REVIEW` instead: Apex tests can't run a Flow with screens, so the gate flags it for testing by hand without failing.
+`sf flowcov gate` checks every active autolaunched Flow or process that changed between `--from` and `--to` and fails if no Apex test runs it. Add `--min-element-coverage` to also require a share of each Flow's elements to be covered. Drafts and other Flows that don't count are skipped. A changed screen Flow gets the result `REVIEW` instead: Apex tests can't run a Flow with screens, so the gate flags it for testing by hand without failing. It does check the subflows a changed screen Flow calls, which Apex tests can run, and warns about any without a test; `--screen-flow-check fail` fails the screen Flow instead, and `off` skips the check.
 
 Coverage is read from the target org, so in CI:
 
@@ -187,8 +187,8 @@ Require Apex test coverage for every Flow a pull request changes.
 ```
 USAGE
   $ sf flowcov gate -o <value> [--json] [--flags-dir <value>] [--api-version <value>] [--from <value> | --flow
-    <value>...] [--to <value>] [-d <value>] [--min-element-coverage <value>] [--content-check warn|fail|off] [--exclude
-    <value>...] [--output-format human|markdown]
+    <value>...] [--to <value>] [-d <value>] [--min-element-coverage <value>] [--content-check warn|fail|off]
+    [--screen-flow-check warn|fail|off] [--exclude <value>...] [--output-format human|markdown]
 
 FLAGS
   -d, --project-dir=<value>           [default: .] Git repository to read changed Flows from.
@@ -205,6 +205,9 @@ FLAGS
       --min-element-coverage=<value>  Minimum percentage of each Flow's elements that tests must run.
       --output-format=<option>        [default: human] Format of the report printed to standard output.
                                       <options: human|markdown>
+      --screen-flow-check=<option>    [default: warn] What to do when a changed screen Flow calls a subflow no Apex test
+                                      runs.
+                                      <options: warn|fail|off>
       --to=<value>                    [default: HEAD] Git ref with the changes.
 
 GLOBAL FLAGS
@@ -223,7 +226,8 @@ DESCRIPTION
   coverage. When no Flow in the org has any coverage recorded, the command warns that the tests most likely ran without
   `--code-coverage`. Inactive Flows and other process types that don't count toward deploy-as-active are skipped. A
   changed active screen Flow gets the result REVIEW: screen Flows don't count, and Apex tests can't run a Flow with
-  screens, so it needs testing by hand. REVIEW doesn't fail the gate.
+  screens, so it needs testing by hand. REVIEW doesn't fail the gate. The gate does check the subflows a changed screen
+  Flow calls, which Apex tests can run, and warns about any without a test (see --screen-flow-check).
 
   The gate also fails a Flow when the org has no active version of it, or when its active version is older than its
   latest version. Both usually mean the branch was deployed inactive, so the org's coverage doesn't belong to the
@@ -289,6 +293,13 @@ FLAG DESCRIPTIONS
     "human" prints tables and warnings to the terminal. "markdown" prints the results as one Markdown document, warnings
     included, for a pull request comment or a GitHub Actions job summary. Redirect it to a file, for example `>>
     "$GITHUB_STEP_SUMMARY"`. --json takes precedence over both.
+
+  --screen-flow-check=warn|fail|off  What to do when a changed screen Flow calls a subflow no Apex test runs.
+
+    Apex tests can't run a screen Flow, but they can run the autolaunched subflows it calls. The gate reads each changed
+    screen Flow's active version in the org (one Tooling API query per Flow) and checks those subflows. "warn" adds a
+    warning to the screen Flow's REVIEW result, "fail" fails the screen Flow instead, and "off" skips the check and its
+    queries. The --json output also lists the invocable Apex classes each screen Flow calls, with their line coverage.
 ```
 
 _See code: [src/commands/flowcov/gate.ts](https://github.com/mcarvin8/sf-flow-coverage/blob/main/src/commands/flowcov/gate.ts)_
@@ -330,7 +341,11 @@ DESCRIPTION
   the elements no test runs yet. Listing those elements takes one Tooling API query per partly covered Flow. Process
   Builder processes are labeled and counted, with a suggestion to migrate them to Flows, since Salesforce no longer
   supports Process Builder. Active screen Flows are listed separately, ranked the same way: they don't count toward the
-  threshold, and Apex tests can't run a Flow with screens, so they need testing by hand.
+  threshold, and Apex tests can't run a Flow with screens, so they need testing by hand. For each one, the report lists
+  what tests can reach: the subflows it calls and whether a test runs each, and the invocable Apex classes it calls with
+  their line coverage. It also lists the logic in the screen Flow itself (Get, Create, Update, and Delete Records,
+  decisions, and assignments) that no test can reach until it moves into an autolaunched subflow. Reading these takes
+  one Tooling API query per screen Flow.
 
   FlowTestCoverage is filled in when Apex tests run in the org. Run your Apex tests first with coverage turned on (for
   example, `sf apex run test --test-level RunLocalTests --code-coverage --wait 60`) so the report is current. Without

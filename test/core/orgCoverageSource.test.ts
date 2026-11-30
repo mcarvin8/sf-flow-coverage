@@ -168,8 +168,8 @@ describe('OrgCoverageSource.listActiveScreenFlows', () => {
       ],
     });
     expect(await new OrgCoverageSource(query).listActiveScreenFlows()).toEqual([
-      { flowName: 'Intake', versionNumber: 2 },
-      { flowName: 'ns__Survey', versionNumber: 5 },
+      { flowName: 'Intake', flowVersionId: A, versionNumber: 2 },
+      { flowName: 'ns__Survey', flowVersionId: B, versionNumber: 5 },
     ]);
     expect(calls).toHaveLength(1);
     expect(calls[0]).toContain("WHERE Status = 'Active' AND ProcessType = 'Flow'");
@@ -177,7 +177,49 @@ describe('OrgCoverageSource.listActiveScreenFlows', () => {
 
   it('uses the Flow Id when the definition is missing', async () => {
     const { query } = fakeQuery({ Flow: [flowRec(A, 'x', { ProcessType: 'Flow', Definition: null })] });
-    expect(await new OrgCoverageSource(query).listActiveScreenFlows()).toEqual([{ flowName: A, versionNumber: 2 }]);
+    expect(await new OrgCoverageSource(query).listActiveScreenFlows()).toEqual([
+      { flowName: A, flowVersionId: A, versionNumber: 2 },
+    ]);
+  });
+});
+
+describe('OrgCoverageSource.getApexClassCoverage', () => {
+  it('reads line coverage by class name, matching namespaces', async () => {
+    const { query, calls } = fakeQuery({
+      ApexClass: [
+        { Id: '01p000000000001AAA', Name: 'Invocable', NamespacePrefix: null },
+        { Id: '01p000000000002AAA', Name: 'Managed', NamespacePrefix: 'ns' },
+        { Id: '01p000000000003AAA', Name: 'Managed', NamespacePrefix: 'other' },
+        { Id: '01p000000000004AAA', Name: 'Empty', NamespacePrefix: null },
+      ],
+      ApexCodeCoverageAggregate: [
+        { ApexClassOrTriggerId: '01p000000000001AAA', NumLinesCovered: 2, NumLinesUncovered: 1 },
+        { ApexClassOrTriggerId: '01p000000000002AAA', NumLinesCovered: 4, NumLinesUncovered: null },
+        { ApexClassOrTriggerId: '01p000000000004AAA', NumLinesCovered: 0, NumLinesUncovered: 0 },
+        { ApexClassOrTriggerId: '01p000000000009AAA', NumLinesCovered: 1, NumLinesUncovered: 0 },
+      ],
+    });
+    const result = await new OrgCoverageSource(query).getApexClassCoverage(['Invocable', 'ns__Managed', 'Empty']);
+    expect(Object.fromEntries(result)).toEqual({ Invocable: 66.7, ns__Managed: 100 });
+    expect(calls[0]).toContain("FROM ApexClass WHERE Name IN ('Invocable', 'Managed', 'Empty')");
+    expect(calls[1]).toContain('FROM ApexCodeCoverageAggregate WHERE ApexClassOrTriggerId IN');
+  });
+
+  it('reads nothing when coverage cannot be queried', async () => {
+    const { query } = fakeQuery({ ApexClass: [{ Id: 'x', Name: 'A' }], ApexCodeCoverageAggregate: new Error('nope') });
+    expect(await new OrgCoverageSource(query).getApexClassCoverage(['A'])).toEqual(new Map());
+  });
+});
+
+describe('OrgCoverageSource.getFlowCallees', () => {
+  it('reads what a version calls, or nothing when its content cannot be read', async () => {
+    const { query } = fakeQuery({ Flow: [{ Metadata: { subflows: [{ name: 'S', flowName: 'Sub' }] } }] });
+    expect(await new OrgCoverageSource(query).getFlowCallees(A)).toEqual({
+      subflows: ['Sub'],
+      apexClasses: [],
+      logic: [],
+    });
+    expect(await new OrgCoverageSource(fakeQuery({ Flow: [] }).query).getFlowCallees(A)).toBeUndefined();
   });
 });
 
@@ -300,11 +342,16 @@ describe('OrgCoverageSource.getFlowFingerprint', () => {
     expect(calls).toEqual([`SELECT Metadata FROM Flow WHERE Id = '${A}'`]);
   });
 
-  it('reads each version once', async () => {
+  it('reads each version once, for fingerprints and callees alike', async () => {
     const { query, calls } = fakeQuery({ Flow: [{ Metadata: { decisions: [{ name: 'D' }] } }] });
     const source = new OrgCoverageSource(query);
-    const [first, again] = await Promise.all([source.getFlowFingerprint(A), source.getFlowFingerprint(A.slice(0, 15))]);
-    expect(again).toBe(first);
+    const [first, again, callees] = await Promise.all([
+      source.getFlowFingerprint(A),
+      source.getFlowFingerprint(A.slice(0, 15)),
+      source.getFlowCallees(A),
+    ]);
+    expect(again).toEqual(first);
+    expect(callees?.logic).toEqual([{ name: 'D', type: 'decision' }]);
     expect(calls).toHaveLength(1);
   });
 

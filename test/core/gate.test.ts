@@ -86,6 +86,7 @@ describe('evaluateGate', () => {
     };
     const result = await evaluateGate({
       source,
+      screenFlowCheck: 'off',
       candidates: [
         { flowName: 'Screen', metadata: meta('Screen', { processType: 'Flow' }) },
         { flowName: 'NoType', metadata: meta('NoType', { processType: undefined }) },
@@ -101,6 +102,79 @@ describe('evaluateGate', () => {
     expect(result.flows[1].reason).toContain('Process type unknown');
     expect(result.flows[2].reason).toBe('Status is Draft; only active Flows need coverage.');
     expect(asked).toEqual([[]]);
+  });
+
+  describe('screen Flow subflows', () => {
+    const source = (overrides: Partial<CoverageSource> = {}): CoverageSource => ({
+      ...fakeSource([
+        coverage('Intake', { processType: 'Flow', versionNumber: 2 }),
+        coverage('Tested'),
+        coverage('Untested', { covered: false }),
+      ]),
+      getFlowCallees: async () => ({ subflows: ['Tested', 'Untested'], apexClasses: ['Action'], logic: [] }),
+      getApexClassCoverage: async () => new Map([['Action', 75]]),
+      ...overrides,
+    });
+    const candidates = [
+      { flowName: 'Intake', path: 'flows/Intake.flow-meta.xml', metadata: meta('Intake', { processType: 'Flow' }) },
+    ];
+
+    it('warns about subflows no test runs, and lists what the screen Flow calls', async () => {
+      const result = await evaluateGate({ source: source(), candidates });
+      expect(result.passed).toBe(true);
+      expect(result.flows[0]).toMatchObject({
+        status: 'review',
+        versionNumber: 2,
+        reason: SCREEN_FLOW_REVIEW_REASON,
+        warnings: ['Calls subflow(s) no Apex test runs: Untested. Add Apex tests for them.'],
+        callees: {
+          subflows: [
+            { flowName: 'Tested', status: 'covered' },
+            { flowName: 'Untested', status: 'uncovered' },
+          ],
+          apexClasses: [{ className: 'Action', coveragePercent: 75 }],
+        },
+      });
+    });
+
+    it('fails the screen Flow with fail, and skips the check with off', async () => {
+      const failed = await evaluateGate({ source: source(), candidates, screenFlowCheck: 'fail' });
+      expect(failed.passed).toBe(false);
+      expect(failed.flows[0]).toMatchObject({
+        status: 'fail',
+        reason: 'Calls subflow(s) no Apex test runs: Untested. Add Apex tests for them.',
+      });
+      const off = await evaluateGate({ source: source(), candidates, screenFlowCheck: 'off' });
+      expect(off.flows[0]).toEqual({
+        flowName: 'Intake',
+        path: 'flows/Intake.flow-meta.xml',
+        status: 'review',
+        reason: SCREEN_FLOW_REVIEW_REASON,
+        tests: [],
+      });
+    });
+
+    it('reviews without warnings when every subflow is tested or the content cannot be read', async () => {
+      const tested = await evaluateGate({
+        source: source({ getFlowCallees: async () => ({ subflows: ['Tested'], apexClasses: [], logic: [] }) }),
+        candidates,
+      });
+      expect(tested.flows[0].warnings).toBeUndefined();
+      expect(tested.flows[0].callees?.subflows).toEqual([{ flowName: 'Tested', status: 'covered' }]);
+      const unreadable = await evaluateGate({ source: source({ getFlowCallees: async () => undefined }), candidates });
+      expect(unreadable.flows[0]).toMatchObject({ status: 'review' });
+      expect(unreadable.flows[0].callees).toBeUndefined();
+      expect(unreadable.flows[0].warnings).toBeUndefined();
+    });
+
+    it('reviews a changed screen Flow missing from the org without failing', async () => {
+      const result = await evaluateGate({ source: fakeSource([]), candidates });
+      expect(result.passed).toBe(true);
+      expect(result.flows[0]).toMatchObject({
+        status: 'review',
+        warnings: ["Not found in the target org, so the subflows it calls weren't checked."],
+      });
+    });
   });
 
   it('enforces minimum element coverage', async () => {

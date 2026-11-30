@@ -1,3 +1,4 @@
+import { calleesFromMetadata } from './flowCallees.js';
 import { type FlowFingerprint, fingerprintFromMetadata } from './flowFingerprint.js';
 import {
   COUNTED_PROCESS_TYPES,
@@ -6,7 +7,14 @@ import {
   SCREEN_FLOW_PROCESS_TYPE,
   splitFlowName,
 } from './flowTypes.js';
-import type { ActiveFlowVersion, CoverageSource, FlowCoverage, FlowTestRef, ToolingQuery } from './types.js';
+import type {
+  ActiveFlowVersion,
+  CoverageSource,
+  FlowCallees,
+  FlowCoverage,
+  FlowTestRef,
+  ToolingQuery,
+} from './types.js';
 
 type FlowRecord = {
   Id: string;
@@ -71,7 +79,7 @@ function versionInfo(definition: FlowDefinitionRecord): Pick<FlowCoverage, 'vers
 
 /** Reads Flow coverage from FlowTestCoverage, which Salesforce fills in when Apex tests run in the org. */
 export class OrgCoverageSource implements CoverageSource {
-  private readonly fingerprints = new Map<string, Promise<FlowFingerprint | undefined>>();
+  private readonly metadata = new Map<string, Promise<unknown>>();
 
   public constructor(private readonly query: ToolingQuery) {}
 
@@ -88,6 +96,7 @@ export class OrgCoverageSource implements CoverageSource {
     );
     return flows.map((flow) => ({
       flowName: qualifiedFlowName(flow.Definition?.DeveloperName ?? flow.Id, flow.Definition?.NamespacePrefix),
+      flowVersionId: flow.Id,
       versionNumber: flow.VersionNumber,
     }));
   }
@@ -119,10 +128,6 @@ export class OrgCoverageSource implements CoverageSource {
     });
   }
 
-  /**
-   * The Tooling API returns `Flow.Metadata` only when a query returns one row, so this reads one
-   * version per query. Returns undefined when the query fails or returns no content.
-   */
   public async hasAnyFlowCoverage(): Promise<boolean> {
     try {
       return (await this.query('SELECT Id FROM FlowTestCoverage LIMIT 1')).length > 0;
@@ -154,26 +159,69 @@ export class OrgCoverageSource implements CoverageSource {
     }
   }
 
-  public getFlowFingerprint(flowVersionId: string): Promise<FlowFingerprint | undefined> {
-    // The gate's content check and its uncovered-element list both ask for the same versions.
-    const key = idKey(flowVersionId);
-    let fingerprint = this.fingerprints.get(key);
-    if (!fingerprint) {
-      fingerprint = this.readFingerprint(flowVersionId);
-      this.fingerprints.set(key, fingerprint);
-    }
-    return fingerprint;
+  public async getFlowFingerprint(flowVersionId: string): Promise<FlowFingerprint | undefined> {
+    const metadata = await this.readMetadata(flowVersionId);
+    return metadata ? fingerprintFromMetadata(metadata) : undefined;
   }
 
-  private async readFingerprint(flowVersionId: string): Promise<FlowFingerprint | undefined> {
+  public async getFlowCallees(flowVersionId: string): Promise<FlowCallees | undefined> {
+    const metadata = await this.readMetadata(flowVersionId);
+    return metadata ? calleesFromMetadata(metadata) : undefined;
+  }
+
+  /**
+   * Line coverage from ApexCodeCoverageAggregate, which Apex test runs with coverage fill in.
+   * Returns an empty map when the coverage can't be read.
+   */
+  public async getApexClassCoverage(classNames: string[]): Promise<Map<string, number>> {
+    const result = new Map<string, number>();
     try {
-      const [record] = await this.query<{ Metadata?: unknown }>(
-        `SELECT Metadata FROM Flow WHERE Id = ${soqlList([flowVersionId])}`,
+      const byKey = new Map(classNames.map((n) => [n.toLowerCase(), n]));
+      const classes = await this.queryInChunks<ApexClassRecord>(
+        [...new Set(classNames.map((n) => splitFlowName(n).developerName))],
+        (list) => `SELECT Id, Name, NamespacePrefix FROM ApexClass WHERE Name IN (${list})`,
       );
-      return record?.Metadata ? fingerprintFromMetadata(record.Metadata) : undefined;
+      const nameById = new Map<string, string>();
+      for (const c of classes) {
+        const requested = byKey.get(qualifiedFlowName(c.Name, c.NamespacePrefix).toLowerCase());
+        if (requested) nameById.set(idKey(c.Id), requested);
+      }
+      const rows = await this.queryInChunks<{
+        ApexClassOrTriggerId: string;
+        NumLinesCovered?: number | null;
+        NumLinesUncovered?: number | null;
+      }>(
+        [...nameById.keys()],
+        (list) =>
+          `SELECT ApexClassOrTriggerId, NumLinesCovered, NumLinesUncovered FROM ApexCodeCoverageAggregate WHERE ApexClassOrTriggerId IN (${list})`,
+      );
+      for (const row of rows) {
+        const className = nameById.get(idKey(row.ApexClassOrTriggerId));
+        const covered = row.NumLinesCovered ?? 0;
+        const total = covered + (row.NumLinesUncovered ?? 0);
+        if (className && total > 0) result.set(className, Math.round((covered / total) * 1000) / 10);
+      }
     } catch {
-      return undefined;
+      // Without coverage, every class reads as having none recorded.
     }
+    return result;
+  }
+
+  /**
+   * The Tooling API returns `Flow.Metadata` only when a query returns one row, so this reads one
+   * version per query, once: the gate's content check, its uncovered-element list, and screen
+   * Flow callees all ask for the same versions. Undefined when the query fails or has no content.
+   */
+  private readMetadata(flowVersionId: string): Promise<unknown> {
+    const key = idKey(flowVersionId);
+    let metadata = this.metadata.get(key);
+    if (!metadata) {
+      metadata = this.query<{ Metadata?: unknown }>(`SELECT Metadata FROM Flow WHERE Id = ${soqlList([flowVersionId])}`)
+        .then(([record]) => record?.Metadata ?? undefined)
+        .catch(() => undefined);
+      this.metadata.set(key, metadata);
+    }
+    return metadata;
   }
 
   private async queryInChunks<T extends Record<string, unknown>>(
