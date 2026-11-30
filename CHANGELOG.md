@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.12.0](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.11.0...v0.12.0) (2026-11-30)
+
+
+### Features
+
+* **gate:** draw coverage diagrams in the Markdown report ([#78](https://github.com/mcarvin8/sf-flow-coverage/issues/78)) ([76c9312](https://github.com/mcarvin8/sf-flow-coverage/commit/76c9312a4b776a36517a1e6630262c051f6c1150))
+
+
+### Bug Fixes
+
+* **gate:** draw path ends and the trigger in coverage diagrams ([#83](https://github.com/mcarvin8/sf-flow-coverage/issues/83)) ([35009b1](https://github.com/mcarvin8/sf-flow-coverage/commit/35009b1e0be8b3b984b37e2498ed465f6197e4d7))
+
 ## [0.11.0](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.10.0...v0.11.0) (2026-11-30)
 
 
