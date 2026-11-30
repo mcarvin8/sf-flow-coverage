@@ -2,7 +2,7 @@
 # installed and tried (for example against a real org, or in another repository's CI) before
 # it's released to npm:
 #
-#   sf plugins install https://pkg.pr.new/mcarvin8/sf-flow-coverage/sf-flow-coverage@<commit>
+#   sf plugins install https://pkg.pr.new/sf-flow-coverage@<commit>
 #
 # The exact URL is posted as a comment on the pull request.
 #
