@@ -62,7 +62,12 @@ jobs:
           rm auth-url.txt
 
       - name: Deploy the branch
-        run: sf project deploy start --source-dir force-app --target-org ci-sandbox --wait 60
+        # Scratch orgs and sandboxes with source tracking report every component as a conflict
+        # when deployed from a fresh checkout, which has no local tracking data.
+        # --ignore-conflicts deploys the branch as it is.
+        run: >-
+          sf project deploy start --source-dir force-app --target-org ci-sandbox --wait 60
+          --ignore-conflicts
 
       - name: Run Apex tests
         # --code-coverage is required: without it Salesforce records no Flow coverage.
