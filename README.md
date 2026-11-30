@@ -305,7 +305,7 @@ EXAMPLES
 
   Add a coverage diagram for every checked Flow to the job summary:
 
-    $ sf flowcov gate --target-org ci-sandbox --from origin/main --output-format markdown --diagram all >> ^
+    $ sf flowcov gate --target-org ci-sandbox --from origin/main --output-format markdown --diagram all >> \
       "$GITHUB_STEP_SUMMARY"
 
   Check named Flows without git:
