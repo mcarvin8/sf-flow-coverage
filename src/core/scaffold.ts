@@ -7,7 +7,7 @@ import { type ApprovalSubmit, approvalConflictNote, approvalSubmit, resubmitNote
 import { conditionFromValidationRule, entryCondition, fieldPaths } from './conditions.js';
 import type { ReadEmailAlerts } from './emailAlerts.js';
 import { flowFieldReferences, inaccessibleFields } from './fieldReferences.js';
-import { isCountedProcessType } from './flowTypes.js';
+import { isCountedProcessType, isScreenFlow } from './flowTypes.js';
 import { parseFlowXml } from './flowXml.js';
 import type { LookupFilter, ReadLookupFilters } from './lookupFilters.js';
 import { findFlowFiles, readProjectConfig } from './projectFiles.js';
@@ -20,6 +20,7 @@ import {
   MAX_PARENT_DEPTH,
   type ObjectFields,
 } from './requiredFields.js';
+import { screenFlowTestPlan } from './testPlan.js';
 import type { FlowMetadata, ScaffoldResult } from './types.js';
 import type { ReadValidationRules, ValidationRule } from './validationRules.js';
 
@@ -31,6 +32,11 @@ export type ScaffoldOptions = {
   projectDir: string;
   /** Where to write classes. Defaults to `<default package>/main/default/classes`. */
   outputDir?: string;
+  /**
+   * Where to write manual test plans for screen Flows. Defaults to `flow-test-plans` in the
+   * project, outside the package directories so deployments don't pick the files up.
+   */
+  testPlanDir?: string;
   /** Overwrite test classes that already exist. */
   force?: boolean;
   /** Report what would be generated without writing files. */
@@ -243,7 +249,37 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
-/** Generates starter Apex tests for the named Flows from their metadata files in the project. */
+/** Where `scaffold` writes manual test plans for screen Flows, relative to the project. */
+export const DEFAULT_TEST_PLAN_DIR = 'flow-test-plans';
+
+/**
+ * Writes a Markdown test plan for a screen Flow, which no Apex test can run, instead of an Apex
+ * test. Honors `force` and `dryRun` the same way test classes do.
+ */
+async function writeTestPlan(
+  flowName: string,
+  xml: string,
+  dir: string,
+  options: Pick<ScaffoldOptions, 'force' | 'dryRun'>,
+  result: ScaffoldResult,
+): Promise<void> {
+  const path = join(dir, `${flowName}.md`);
+  if (!options.force && (await exists(path))) {
+    result.skipped.push({ flowName, reason: `${path} already exists. Use --force to overwrite.` });
+    return;
+  }
+  const plan = screenFlowTestPlan(flowName, xml);
+  if (!options.dryRun) {
+    await mkdir(dir, { recursive: true });
+    await writeFile(path, plan.markdown, 'utf8');
+  }
+  result.testPlans.push({ flowName, path, pathCount: plan.pathCount, omittedPaths: plan.omittedPaths });
+}
+
+/**
+ * Generates starter Apex tests for the named Flows from their metadata files in the project, and
+ * manual test plans for screen Flows, which Apex tests can't run.
+ */
 export async function scaffoldTests(options: ScaffoldOptions): Promise<ScaffoldResult> {
   const project = await readProjectConfig(options.projectDir);
   const outputDir =
@@ -251,7 +287,8 @@ export async function scaffoldTests(options: ScaffoldOptions): Promise<ScaffoldR
     join(options.projectDir, project.defaultPackagePath ?? 'force-app', 'main', 'default', 'classes');
   const apiVersion = project.sourceApiVersion ?? DEFAULT_APEX_API_VERSION;
   const flowFiles = await findFlowFiles(options.projectDir);
-  const result: ScaffoldResult = { created: [], skipped: [], inaccessibleFields: [] };
+  const testPlanDir = options.testPlanDir ?? join(options.projectDir, DEFAULT_TEST_PLAN_DIR);
+  const result: ScaffoldResult = { created: [], skipped: [], inaccessibleFields: [], testPlans: [] };
 
   const flows: Array<{
     flowName: string;
@@ -268,13 +305,18 @@ export async function scaffoldTests(options: ScaffoldOptions): Promise<ScaffoldR
     let flow: FlowMetadata;
     let references: Map<string, Set<string>>;
     let submit: ApprovalSubmit | undefined;
+    let xml: string;
     try {
-      const xml = await readFile(flowPath, 'utf8');
+      xml = await readFile(flowPath, 'utf8');
       flow = parseFlowXml(flowName, xml);
       references = flowFieldReferences(xml);
       submit = approvalSubmit(flowName, xml);
     } catch (error) {
       result.skipped.push({ flowName, reason: (error as Error).message });
+      continue;
+    }
+    if (isScreenFlow(flow.processType)) {
+      await writeTestPlan(flowName, xml, testPlanDir, options, result);
       continue;
     }
     if (!isCountedProcessType(flow.processType)) {

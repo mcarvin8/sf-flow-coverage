@@ -506,12 +506,16 @@ describe('flowcov commands', { timeout: 30_000 }, () => {
         FIXTURE_PROJECT,
         '--output-dir',
         out,
+        '--test-plan-dir',
+        join(out, 'plans'),
       ]);
       expect(result.created.map((c) => c.className)).toEqual(['Case_Update_FlowTest']);
       expect(logged()).toContain(
         `Created Case_Update_FlowTest for Case_Update: ${join(out, 'Case_Update_FlowTest.cls')}`,
       );
-      expect(logged()).toContain('Skipped Intake_Screen: Process type Flow');
+      expect(logged()).toContain(
+        `Created a manual test plan for the screen Flow Intake_Screen: ${join(out, 'plans', 'Intake_Screen.md')} (1 path)`,
+      );
     });
 
     it('generates tests for uncovered local Flows on a dry run', async () => {
