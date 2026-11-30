@@ -115,6 +115,15 @@ Done: `readiness` and `gate` take `--output-format markdown` and print one Markd
 
 Done: `gate` skips Flows matched by a `.flowcovignore` file in the project directory or by `--exclude`, matching Flow API names or file paths, with the pattern (and its `# reason`) in the Reason column. `readiness` still counts every Flow, since Salesforce does.
 
+### 29. Coverage diagram in the gate's Markdown output
+
+Draw each changed Flow that tests run only in part as a Mermaid flowchart, colored by coverage: elements a test runs in one color, elements no test runs in another, so a reviewer sees which decision outcome or path has no test. Behind a flag such as `--diagram uncovered|all|off` on `gate --output-format markdown`; GitHub renders Mermaid in pull request comments and job summaries.
+
+- Build the diagram from the Flow's elements and connectors (the content check already parses the elements) and the element coverage `gate` already reads from `FlowTestCoverage`. Don't depend on another tool's Flow-to-Mermaid generator.
+- Put each diagram in a collapsed `<details>`, and above a size limit fall back to the list of uncovered elements: large Flows are unreadable as diagrams, and GitHub won't render very large Mermaid blocks.
+- Subflows get their own diagram, since coverage is recorded per Flow version.
+- Not a change diff: sfdx-hardis already posts a Flow diff diagram on pull requests, and the content check reports what changed in text.
+
 ## Smaller items
 
 ### 12. List uncovered elements
