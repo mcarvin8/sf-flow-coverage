@@ -296,7 +296,7 @@
         "README.md"
       ],
       "dependencies": [
-        "build"
+        "compile"
       ],
       "output": [
         "README.md"
