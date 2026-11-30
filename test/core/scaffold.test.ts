@@ -18,11 +18,36 @@ describe('scaffoldTests', { timeout: 30_000 }, () => {
 
   afterEach(() => rmSync(out, { recursive: true, force: true }));
 
-  it('writes a class and meta file per counted Flow and skips the rest', async () => {
+  it('writes test plans to flow-test-plans by default, keeps existing ones, and writes nothing on a dry run', async () => {
+    const project = join(out, 'project');
+    mkdirSync(join(project, 'flows'), { recursive: true });
+    writeFileSync(
+      join(project, 'flows', 'Survey.flow-meta.xml'),
+      '<Flow><label>Survey</label><processType>Flow</processType></Flow>',
+    );
+    const options = { flowNames: ['Survey'], projectDir: project, outputDir: join(out, 'classes') };
+    const planPath = join(project, 'flow-test-plans', 'Survey.md');
+
+    const dryRun = await scaffoldTests({ ...options, dryRun: true });
+    expect(dryRun.testPlans.map((p) => p.path)).toEqual([planPath]);
+    expect(existsSync(planPath)).toBe(false);
+
+    await scaffoldTests(options);
+    writeFileSync(planPath, 'edited');
+    const again = await scaffoldTests(options);
+    expect(again.testPlans).toEqual([]);
+    expect(again.skipped[0].reason).toBe(`${planPath} already exists. Use --force to overwrite.`);
+    expect(readFileSync(planPath, 'utf8')).toBe('edited');
+    await scaffoldTests({ ...options, force: true });
+    expect(readFileSync(planPath, 'utf8')).toContain('# Test plan: Survey');
+  });
+
+  it('writes a class and meta file per counted Flow, a test plan per screen Flow, and skips the rest', async () => {
     const result = await scaffoldTests({
       flowNames: ['Account_After_Save', 'Account_After_Save', 'Intake_Screen', 'Broken', 'Missing'],
       projectDir: FIXTURE_PROJECT,
       outputDir: out,
+      testPlanDir: join(out, 'plans'),
     });
 
     expect(result.created).toEqual([
@@ -33,10 +58,13 @@ describe('scaffoldTests', { timeout: 30_000 }, () => {
         todos: expect.any(Array),
       },
     ]);
-    expect(result.skipped.map((s) => s.flowName)).toEqual(['Intake_Screen', 'Broken', 'Missing']);
-    expect(result.skipped[0].reason).toContain('Process type Flow');
-    expect(result.skipped[1].reason).toContain('not a Flow metadata file');
-    expect(result.skipped[2].reason).toContain('No Missing.flow-meta.xml found');
+    expect(result.skipped.map((s) => s.flowName)).toEqual(['Broken', 'Missing']);
+    expect(result.skipped[0].reason).toContain('not a Flow metadata file');
+    expect(result.skipped[1].reason).toContain('No Missing.flow-meta.xml found');
+    expect(result.testPlans).toEqual([
+      { flowName: 'Intake_Screen', path: join(out, 'plans', 'Intake_Screen.md'), pathCount: 1, omittedPaths: 0 },
+    ]);
+    expect(readFileSync(join(out, 'plans', 'Intake_Screen.md'), 'utf8')).toContain('# Test plan: Intake Screen');
     expect(readFileSync(join(out, 'Account_After_Save_FlowTest.cls'), 'utf8')).toContain('@IsTest');
     expect(readFileSync(join(out, 'Account_After_Save_FlowTest.cls-meta.xml'), 'utf8')).toContain(
       '<apiVersion>64.0</apiVersion>',

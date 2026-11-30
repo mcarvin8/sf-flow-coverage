@@ -106,6 +106,10 @@ Done: `readiness` lists active screen Flows in their own table (`screenFlows` in
 
 Done: `readiness` reads each active screen Flow's content from the org (one Tooling API query per Flow) and lists, in the screen Flow table and in `--json` (`screenFlows[].callees`), the subflows it calls and whether a test runs each, the invocable Apex classes it calls with their line coverage (`ApexCodeCoverageAggregate`, report only), and its own Get, Create, Update, and Delete Records, decisions, and assignments, which no test can reach until they move into an autolaunched subflow. A note names the subflows with no test. `gate` checks the subflows a changed screen Flow calls and warns about untested ones; `--screen-flow-check fail` fails the screen Flow instead and `off` skips the check. Only direct callees are read. Possible next steps: follow subflows of subflows, and a minimum coverage for invocable Apex.
 
+### 27. Manual test plans for screen Flows
+
+Done: `scaffold --flow <screen Flow>` writes a Markdown checklist, `flow-test-plans/<Flow>.md` (or `--test-plan-dir`), instead of skipping the Flow. It has one section per path through its screens, decision outcomes (with their conditions), wait events, and fault paths, worked out from the Flow's metadata. Each loop body is followed once, and a path that returns to an earlier screen ends there. Up to 25 paths are listed, and up to 1,000 are counted. Possible next steps: say which record field values meet a decision's conditions, and include screen Flows in `--uncovered`.
+
 ## CI and reporting
 
 ### 8. `sf flowcov transform`

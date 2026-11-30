@@ -12,6 +12,8 @@ For record-triggered Flows, the command follows the Flow's elements for the reco
 
 Only Apex tests count toward deploying Flows as active, so this command generates Apex, not Flow Builder tests.
 
+Apex tests can't run a screen Flow. For one, the command writes a manual test plan instead: a Markdown checklist, `<Flow>.md` in --test-plan-dir, with one section per path through the Flow's screens, decision outcomes (with their conditions), wait events, and fault paths, for a tester to click through. Each loop's items are followed once, and a Flow with more than 25 paths lists the first 25 and says how many more there are. --uncovered doesn't include screen Flows, since they don't count toward the requirement; name them with --flow.
+
 # examples
 
 - Generate a test for one Flow:
@@ -21,6 +23,10 @@ Only Apex tests count toward deploying Flows as active, so this command generate
 - Generate tests for every active Flow the org has no coverage for:
 
   <%= config.bin %> <%= command.id %> --uncovered --target-org prod
+
+- Write a manual test plan for a screen Flow:
+
+  <%= config.bin %> <%= command.id %> --flow Case_Intake_Screen
 
 - Preview without writing files:
 
@@ -46,9 +52,13 @@ Salesforce DX project to read Flow metadata from.
 
 Directory to write test classes to. Defaults to the default package directory's main/default/classes.
 
+# flags.test-plan-dir.summary
+
+Directory to write manual test plans for screen Flows to. Defaults to flow-test-plans in --project-dir.
+
 # flags.force.summary
 
-Overwrite test classes that already exist.
+Overwrite test classes and test plans that already exist.
 
 # flags.dry-run.summary
 

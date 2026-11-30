@@ -307,4 +307,16 @@ export type ScaffoldResult = {
    * see them. A Flow that touches them as such a user fails with "fields being inaccessible".
    */
   inaccessibleFields: Array<{ flowName: string; object: string; fields: string[] }>;
+  /** Manual test plans written for screen Flows, which Apex tests can't run. */
+  testPlans: ScaffoldedTestPlan[];
+};
+
+/** A Markdown checklist of the paths through a screen Flow, for testing it by hand. */
+export type ScaffoldedTestPlan = {
+  flowName: string;
+  path: string;
+  /** Paths the plan lists. */
+  pathCount: number;
+  /** Paths left out because the Flow has too many to list. */
+  omittedPaths: number;
 };

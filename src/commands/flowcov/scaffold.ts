@@ -39,6 +39,9 @@ export default class FlowcovScaffold extends SfCommand<ScaffoldResult> {
       summary: messages.getMessage('flags.output-dir.summary'),
       char: 'r',
     }),
+    'test-plan-dir': Flags.directory({
+      summary: messages.getMessage('flags.test-plan-dir.summary'),
+    }),
     force: Flags.boolean({
       summary: messages.getMessage('flags.force.summary'),
       default: false,
@@ -68,6 +71,7 @@ export default class FlowcovScaffold extends SfCommand<ScaffoldResult> {
       flowNames,
       projectDir: flags['project-dir'],
       outputDir: flags['output-dir'],
+      testPlanDir: flags['test-plan-dir'],
       force: flags.force,
       dryRun: flags['dry-run'],
       describe: connection ? describeObject(connection) : undefined,
@@ -82,13 +86,21 @@ export default class FlowcovScaffold extends SfCommand<ScaffoldResult> {
       const todos = test.todos.length === 0 ? '' : ` (${test.todos.length} TODO${test.todos.length === 1 ? '' : 's'})`;
       this.log(`${verb} ${test.className} for ${test.flowName}: ${test.path}${todos}`);
     }
+    for (const plan of result.testPlans) {
+      const more = plan.omittedPaths > 0 ? `, ${plan.omittedPaths} more not listed` : '';
+      this.log(
+        `${verb} a manual test plan for the screen Flow ${plan.flowName}: ${plan.path} (${plan.pathCount} path${plan.pathCount === 1 ? '' : 's'}${more})`,
+      );
+    }
     for (const skip of result.skipped) this.warn(`Skipped ${skip.flowName}: ${skip.reason}`);
     for (const hidden of result.inaccessibleFields) {
       this.warn(
         `${hidden.flowName} uses ${hidden.object} fields you can't see: ${hidden.fields.join(', ')}. If the user who runs tests can't see them either, the test fails with "fields being inaccessible": grant access with a permission set.`,
       );
     }
-    if (result.created.length === 0 && result.skipped.length === 0) this.log('No uncovered Flows to scaffold.');
+    if (result.created.length === 0 && result.skipped.length === 0 && result.testPlans.length === 0) {
+      this.log('No uncovered Flows to scaffold.');
+    }
     return result;
   }
 }

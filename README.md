@@ -140,6 +140,8 @@ For record-triggered Flows, the command follows the Flow's elements for the reco
 
 Every generated test has TODOs for anything it couldn't fill in, such as entry criteria it couldn't meet and assertions it couldn't work out. Expect some generated tests to fail until you fill these in: a failure from the Flow's own validation still shows the Flow ran. Existing classes aren't overwritten unless you pass `--force`. The command says how many TODOs each class has, and `--json` lists them for each class (the test method, the kind, such as `validation rule` or `lookup filter`, and the text), so a script or a coding agent can work through them.
 
+Apex tests can't run a screen Flow, so for one, `scaffold` writes a manual test plan instead of a test class: `flow-test-plans/<Flow>.md` in the project (or `--test-plan-dir`), kept out of your package directories so deployments ignore it. The plan has one checklist per path through the Flow, covering each decision outcome with its conditions, wait event, and fault path. Each step says what to enter on a screen or what to check after an element runs. Each loop's items are followed once, and a Flow with more than 25 paths lists the first 25 and says how many more there are. Name screen Flows with `--flow`: `--uncovered` only includes Flows that count toward the requirement.
+
 ## Coverage reports
 
 `sf flowcov transform` writes the org's Flow coverage as files other coverage tools read, so Flow coverage shows up next to Apex coverage in SonarQube, GitLab, Azure DevOps, or Codecov:
@@ -403,19 +405,21 @@ Generate starter Apex tests for Flows.
 ```
 USAGE
   $ sf flowcov scaffold [--json] [--flags-dir <value>] [-f <value>...] [--uncovered] [-o <value>] [--api-version
-    <value>] [-d <value>] [-r <value>] [--force] [--dry-run]
+    <value>] [-d <value>] [-r <value>] [--test-plan-dir <value>] [--force] [--dry-run]
 
 FLAGS
-  -d, --project-dir=<value>  [default: .] Salesforce DX project to read Flow metadata from.
-  -f, --flow=<value>...      Flow API name to generate a test for.
-  -o, --target-org=<value>   Org used to find uncovered Flows (--uncovered) and to describe objects so generated records
-                             set their required fields.
-  -r, --output-dir=<value>   Directory to write test classes to. Defaults to the default package directory's
-                             main/default/classes.
-      --api-version=<value>  Override the api version used for api requests made by this command
-      --dry-run              Show what would be generated without writing files.
-      --force                Overwrite test classes that already exist.
-      --uncovered            Generate tests for every active Flow in the target org that no Apex test runs.
+  -d, --project-dir=<value>    [default: .] Salesforce DX project to read Flow metadata from.
+  -f, --flow=<value>...        Flow API name to generate a test for.
+  -o, --target-org=<value>     Org used to find uncovered Flows (--uncovered) and to describe objects so generated
+                               records set their required fields.
+  -r, --output-dir=<value>     Directory to write test classes to. Defaults to the default package directory's
+                               main/default/classes.
+      --api-version=<value>    Override the api version used for api requests made by this command
+      --dry-run                Show what would be generated without writing files.
+      --force                  Overwrite test classes and test plans that already exist.
+      --test-plan-dir=<value>  Directory to write manual test plans for screen Flows to. Defaults to flow-test-plans in
+                               --project-dir.
+      --uncovered              Generate tests for every active Flow in the target org that no Apex test runs.
 
 GLOBAL FLAGS
   --flags-dir=<value>  Import flag values from a directory.
@@ -452,6 +456,12 @@ DESCRIPTION
 
   Only Apex tests count toward deploying Flows as active, so this command generates Apex, not Flow Builder tests.
 
+  Apex tests can't run a screen Flow. For one, the command writes a manual test plan instead: a Markdown checklist,
+  `<Flow>.md` in --test-plan-dir, with one section per path through the Flow's screens, decision outcomes (with their
+  conditions), wait events, and fault paths, for a tester to click through. Each loop's items are followed once, and a
+  Flow with more than 25 paths lists the first 25 and says how many more there are. --uncovered doesn't include screen
+  Flows, since they don't count toward the requirement; name them with --flow.
+
 EXAMPLES
   Generate a test for one Flow:
 
@@ -460,6 +470,10 @@ EXAMPLES
   Generate tests for every active Flow the org has no coverage for:
 
     $ sf flowcov scaffold --uncovered --target-org prod
+
+  Write a manual test plan for a screen Flow:
+
+    $ sf flowcov scaffold --flow Case_Intake_Screen
 
   Preview without writing files:
 
