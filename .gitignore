@@ -4,6 +4,10 @@ tmp/
 # never checkin npm config
 .npmrc
 
+# Salesforce cache
+.sf/
+.sfdx/
+
 # debug logs
 npm-error.log
 yarn-error.log

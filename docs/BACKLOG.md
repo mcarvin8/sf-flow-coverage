@@ -96,6 +96,24 @@ Done for the record a test saves: the describe's record types (with `available` 
 - Done: a validation rule can require a lookup to be filled (for example "a parent project or milestone"). `scaffold` now describes the objects the rules' lookups point to (directly or through a relationship), reads their rules in turn, and the test fills the lookup with a parent record it inserts.
 - Checked in a scratch org: a schedule-triggered Flow with an object, started from Apex with `Flow.Interview`, runs (active or draft) but always with an empty `$Record`, and `SObjectRowId` isn't an input it accepts. "Missing required input parameter: SObjectRowId" comes from an email alert inside the Flow, whose record Id input is `{!$Record.Id}`. A test can't set `$Record`, so the generated test's TODO says to move the logic to an autolaunched subflow that takes the record as an input, and test that instead. Nothing more to build here.
 
+## Screen Flows
+
+Screen Flows (`Flow` process type) don't count toward deploy-as-active coverage, so they deploy active with no tests. Apex can't start a Flow with screens, and Flow Test Mode doesn't support them, so the screens themselves can't get automated coverage. These items make the gap visible and cover the logic screen Flows call.
+
+### 25. List screen Flows in readiness and gate
+
+`readiness` leaves screen Flows out without saying so. List the active ones in their own section, ranked by git churn like uncovered Flows, labeled as not counted and not testable from Apex, with a count in the summary. `gate` reports a changed screen Flow as needing manual review instead of skipping it silently, in the table and in `--output-format markdown`. Neither changes pass or fail.
+
+### 26. Coverage of what screen Flows call
+
+A screen Flow's testable logic lives in the autolaunched subflows and invocable Apex actions it calls. For each active screen Flow, `readiness` reports:
+
+- Each subflow it calls and whether it has coverage (`FlowTestCoverage`).
+- Each invocable Apex class it calls and that class's coverage (`ApexCodeCoverageAggregate`, a new Tooling API query behind `CoverageSource`).
+- Logic tests can't reach: Get, Create, Update, and Delete Records, decisions, and assignments directly in the screen Flow, with a suggestion to move them into an autolaunched subflow, which then counts toward the 75% and can be scaffolded.
+
+`gate` fails a changed screen Flow when a subflow it calls has no coverage (a flag can turn that into a warning). Subflow and action references come from `subflows` and `actionCalls` in the Flow metadata, which `flowGraph.ts` already reads. Open questions: whether to follow subflows of subflows, and whether an invocable Apex class needs a minimum coverage or only some.
+
 ## CI and reporting
 
 ### 8. `sf flowcov transform`
