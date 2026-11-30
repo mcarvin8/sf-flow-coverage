@@ -66,6 +66,13 @@ describe('git helpers', () => {
     expect(changed.sort()).toEqual([`${FLOWS}/Gamma.flow-meta.xml`, 'mdapi/flows/Beta.flow']);
   });
 
+  it('accepts annotated tags as revisions', async () => {
+    repo.git('tag', '-a', 'base-tag', '-m', 'base', 'main');
+    repo.git('tag', '-a', 'feature-tag', '-m', 'feature', 'feature');
+    const changed = await getChangedFlowFiles(repo.dir, 'base-tag', 'feature-tag');
+    expect(changed.sort()).toEqual([`${FLOWS}/Gamma.flow-meta.xml`, 'mdapi/flows/Beta.flow']);
+  });
+
   it('refuses revisions that do not resolve', async () => {
     await expect(getChangedFlowFiles(repo.dir, 'nope', 'feature')).rejects.toThrow();
   });
