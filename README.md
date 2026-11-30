@@ -69,26 +69,19 @@ For the Apex side of step 5, see [Alongside Apex coverage](#alongside-apex-cover
 
 ## How coverage is measured
 
-```mermaid
-flowchart TD
-    A["Flow version in the org"] --> B{"Process type counts?<br/>autolaunched, record-triggered,<br/>scheduled, platform event, Process Builder"}
-    B -- "No (screen Flows)" --> X["Not counted"]
-    B -- Yes --> C{"Which version?"}
-    C -- Active --> D{"Did any Apex test run it?"}
-    C -- "Latest inactive" --> E{"Did any Apex test run it?"}
-    C -- "Older inactive" --> X
-    D -- Yes --> COV["✅ Covered"]
-    D -- No --> UNC["❌ Uncovered"]
-    E -- Yes --> COV
-    E -- No --> X
-    COV --> F["Coverage % = Covered ÷ (Covered + Uncovered)"]
-    UNC --> F
-    F --> G{"At or above threshold?<br/>(75% by default)"}
-    G -- Yes --> OK["Flows can deploy as active"]
-    G -- No --> NO["Flows can't deploy as active"]
-```
+$$
+\text{Flow coverage} \;=\; \frac{C_{\text{active}} + C_{\text{latest}}}{C_{\text{active}} + C_{\text{latest}} + U_{\text{active}}} \;\geq\; \text{threshold}\ (75\%)
+$$
 
-For example, an org with 8 active Flows that have a test, 2 active Flows without one, and 1 latest inactive version that has a test is at (8 + 1) ÷ (8 + 1 + 2) = **81.8%**. Element coverage doesn't change this number: a Flow counts as covered once any test runs it.
+| Term | Counts |
+| --- | --- |
+| $C_{\text{active}}$ | Active versions an Apex test ran |
+| $C_{\text{latest}}$ | Latest inactive versions an Apex test ran |
+| $U_{\text{active}}$ | Active versions no Apex test ran |
+
+Only counted process types are included (see below). Screen Flows, older inactive versions, and latest inactive versions no test ran are ignored, so they never lower the percentage. At or above the threshold, Flows can deploy as active.
+
+For example, an org with 8 active Flows that have a test, 2 active Flows without one, and 1 latest inactive version that has a test is at $\frac{8 + 1}{8 + 1 + 2} = 81.8\%$. Element coverage doesn't change this number: a Flow counts as covered once any test runs it.
 
 - **What counts.** Active Flows with the process types Salesforce counts toward deploy-as-active: autolaunched Flows (including record-triggered, platform event and schedule-triggered Flows) and Process Builder processes. Screen Flows don't count.
 - **How Salesforce calculates it.** The percentage counts Flows, not elements: a Flow counts once any Apex test runs it. Salesforce divides the Flow versions with coverage (active ones, and the latest inactive versions that have a test) by the active versions without coverage plus the versions with coverage ([Deploy Processes and Flows as Active](https://help.salesforce.com/s/articleView?id=platform.flow_distribute_deploy_active.htm&type=5)). `readiness` calculates it the same way, and shows the active-only figure too when they differ. Element coverage is reported to show what's still untested, but it doesn't count toward the threshold.
