@@ -45,10 +45,6 @@ function extractOriginal(filePath, location) {
   return parts.join('\n');
 }
 
-function statusIcon(status) {
-  return { Killed: '✅', Survived: '⚠️', Timeout: '⏱️', Ignored: '🚫', NoCoverage: '❌' }[status] ?? '❓';
-}
-
 function generateComment(changedFiles) {
   if (!existsSync(reportJsonPath)) return null;
 
@@ -57,8 +53,7 @@ function generateComment(changedFiles) {
   let killed = 0,
     survived = 0,
     timeout = 0,
-    ignored = 0,
-    noCoverage = 0;
+    ignored = 0;
   const survivedMutants = [];
 
   for (const [filePath, fileData] of Object.entries(report.files ?? {})) {
@@ -69,7 +64,6 @@ function generateComment(changedFiles) {
         survivedMutants.push({ filePath, mutant });
       } else if (mutant.status === 'Timeout') timeout++;
       else if (mutant.status === 'Ignored') ignored++;
-      else if (mutant.status === 'NoCoverage') noCoverage++;
     }
   }
 
