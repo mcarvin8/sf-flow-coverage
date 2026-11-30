@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FlowFingerprint } from '../../src/core/flowFingerprint.js';
-import { collectChangedFlows, evaluateGate } from '../../src/core/gate.js';
+import {
+  collectChangedFlows,
+  evaluateGate,
+  SCREEN_FLOW_REVIEW_REASON,
+  screenFlowReviewNote,
+} from '../../src/core/gate.js';
 import type { CoverageSource, FlowMetadata } from '../../src/core/types.js';
 import { flowXml, TempGitRepo } from '../gitRepo.js';
 import { coverage, fakeSource } from '../helpers.js';
@@ -12,6 +17,22 @@ const meta = (name: string, overrides: Partial<FlowMetadata> = {}): FlowMetadata
   filters: [],
   variables: [],
   ...overrides,
+});
+
+describe('screenFlowReviewNote', () => {
+  it('counts the Flows left for review, and says nothing without any', () => {
+    const flow = (status: 'pass' | 'review') => ({ flowName: 'F', status, reason: '', tests: [] });
+    const result = {
+      passed: true,
+      minElementCoverage: 0,
+      warnings: [],
+      flows: [flow('review'), flow('pass'), flow('review')],
+    };
+    expect(screenFlowReviewNote(result)).toBe(
+      "2 changed screen Flow(s) need testing by hand (Result REVIEW). They don't fail the gate.",
+    );
+    expect(screenFlowReviewNote({ ...result, flows: [flow('pass')] })).toBeUndefined();
+  });
 });
 
 describe('evaluateGate', () => {
@@ -37,7 +58,7 @@ describe('evaluateGate', () => {
       ['Covered', 'pass'],
       ['Uncovered', 'fail'],
       ['Missing', 'fail'],
-      ['Screen', 'skip'],
+      ['Screen', 'review'],
     ]);
     expect(result.flows[0]).toMatchObject({
       path: 'flows/Covered.flow-meta.xml',
@@ -45,6 +66,13 @@ describe('evaluateGate', () => {
     });
     expect(result.flows[1].reason).toBe('No Apex test runs version 3 of this Flow.');
     expect(result.flows[2].reason).toMatch(/not found in the target org/);
+    expect(result.flows[3]).toEqual({
+      flowName: 'Screen',
+      versionNumber: 1,
+      status: 'review',
+      reason: SCREEN_FLOW_REVIEW_REASON,
+      tests: [],
+    });
   });
 
   it('skips Flows whose source does not count, without asking the org', async () => {
@@ -62,10 +90,14 @@ describe('evaluateGate', () => {
         { flowName: 'Screen', metadata: meta('Screen', { processType: 'Flow' }) },
         { flowName: 'NoType', metadata: meta('NoType', { processType: undefined }) },
         { flowName: 'Draft', metadata: meta('Draft', { status: 'Draft' }) },
+        { flowName: 'DraftScreen', metadata: meta('DraftScreen', { processType: 'Flow', status: 'Draft' }) },
+        { flowName: 'NoStatusScreen', metadata: meta('NoStatusScreen', { processType: 'Flow', status: undefined }) },
       ],
     });
     expect(result.passed).toBe(true);
-    expect(result.flows.map((f) => f.status)).toEqual(['skip', 'skip', 'skip']);
+    expect(result.flows.map((f) => f.status)).toEqual(['review', 'skip', 'skip', 'skip', 'review']);
+    expect(result.flows[0].reason).toBe(SCREEN_FLOW_REVIEW_REASON);
+    expect(result.flows[3].reason).toContain('Process type Flow does not count');
     expect(result.flows[1].reason).toContain('Process type unknown');
     expect(result.flows[2].reason).toBe('Status is Draft; only active Flows need coverage.');
     expect(asked).toEqual([[]]);

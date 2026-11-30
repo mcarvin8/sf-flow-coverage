@@ -1,6 +1,12 @@
 import { type FlowFingerprint, fingerprintFromMetadata } from './flowFingerprint.js';
-import { COUNTED_PROCESS_TYPES, isCountedProcessType, qualifiedFlowName, splitFlowName } from './flowTypes.js';
-import type { CoverageSource, FlowCoverage, FlowTestRef, ToolingQuery } from './types.js';
+import {
+  COUNTED_PROCESS_TYPES,
+  isCountedProcessType,
+  qualifiedFlowName,
+  SCREEN_FLOW_PROCESS_TYPE,
+  splitFlowName,
+} from './flowTypes.js';
+import type { ActiveFlowVersion, CoverageSource, FlowCoverage, FlowTestRef, ToolingQuery } from './types.js';
 
 type FlowRecord = {
   Id: string;
@@ -74,6 +80,16 @@ export class OrgCoverageSource implements CoverageSource {
       `SELECT ${FLOW_FIELDS} FROM Flow WHERE Status = 'Active' AND ProcessType IN (${soqlList([...COUNTED_PROCESS_TYPES])})`,
     );
     return this.buildCoverage(flows);
+  }
+
+  public async listActiveScreenFlows(): Promise<ActiveFlowVersion[]> {
+    const flows = await this.query<FlowRecord>(
+      `SELECT ${FLOW_FIELDS} FROM Flow WHERE Status = 'Active' AND ProcessType = ${soqlList([SCREEN_FLOW_PROCESS_TYPE])}`,
+    );
+    return flows.map((flow) => ({
+      flowName: qualifiedFlowName(flow.Definition?.DeveloperName ?? flow.Id, flow.Definition?.NamespacePrefix),
+      versionNumber: flow.VersionNumber,
+    }));
   }
 
   public async getFlowCoverage(flowNames: string[]): Promise<FlowCoverage[]> {

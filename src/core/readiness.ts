@@ -1,7 +1,7 @@
 import { missingCoverageWarning } from './coverageCheck.js';
 import { findUncoveredElements } from './elementCoverage.js';
 import { type DataQuery, type MetadataRead, readDeployAsActive, readIsSandbox } from './flowSettings.js';
-import { DEFAULT_THRESHOLD, isProcessBuilder } from './flowTypes.js';
+import { DEFAULT_THRESHOLD, isProcessBuilder, SCREEN_FLOW_ADVICE } from './flowTypes.js';
 import type { CoverageSource, ReadinessFlow, ReadinessResult } from './types.js';
 
 export type ReadinessOptions = {
@@ -18,6 +18,11 @@ export type ReadinessOptions = {
 /** Said under the covered Flows, since their element coverage reads like part of the requirement. */
 export const ELEMENT_COVERAGE_NOTE =
   "Element coverage shows how much of each Flow the tests run. It doesn't count toward the threshold: a Flow counts once any test runs it.";
+
+/** Said with the screen Flow list: how many there are and why they have no coverage. */
+export function screenFlowNote(result: ReadinessResult): string {
+  return `${result.screenFlows.length} active screen Flow(s) aren't part of the coverage above. ${SCREEN_FLOW_ADVICE}`;
+}
 
 /**
  * The report's coverage lines: the headline the requirement goes by, then any details. `strong`
@@ -87,6 +92,9 @@ export async function buildReadinessReport(options: ReadinessOptions): Promise<R
   const salesforceCoveragePercent = counted === 0 ? 100 : Math.round((covered / counted) * 1000) / 10;
   const flowsNeeded = Math.max(0, Math.ceil((threshold * counted) / 100) - covered);
   const warning = await missingCoverageWarning(options.source, totalFlows > 0 && coveredFlows === 0);
+  const screenFlows = ((await options.source.listActiveScreenFlows?.()) ?? [])
+    .map((f) => ({ ...f, changes: options.churn ? (options.churn.get(f.flowName) ?? 0) : undefined }))
+    .sort((a, b) => (b.changes ?? 0) - (a.changes ?? 0) || a.flowName.localeCompare(b.flowName));
 
   return {
     threshold,
@@ -101,6 +109,7 @@ export async function buildReadinessReport(options: ReadinessOptions): Promise<R
     flowsNeeded,
     processBuilderProcesses: flows.filter((f) => isProcessBuilder(f.processType)).length,
     flows,
+    screenFlows,
     deployAsActive: options.metadataRead ? await readDeployAsActive(options.metadataRead) : undefined,
     isSandbox: options.dataQuery ? await readIsSandbox(options.dataQuery) : undefined,
     warnings: warning ? [warning] : [],

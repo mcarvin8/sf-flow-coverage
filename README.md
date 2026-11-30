@@ -79,13 +79,15 @@ For the Apex side of step 5, see [Alongside Apex coverage](#alongside-apex-cover
 
 `sf flowcov readiness` reports the org-wide percentage against the threshold and how many more Flows need a test to reach it. Uncovered Flows are ranked by how often their source file changed in git (run it from your Salesforce DX repo, or pass `--project-dir`), so the Flows most likely to be deployed next are at the top. Covered Flows list the Apex test methods that run them, their element coverage, and the elements no test runs yet. Process Builder processes are labeled, with a suggestion to migrate them to Flows (Salesforce no longer supports Process Builder) rather than write tests for them.
 
+Active screen Flows get their own list, ranked by changes the same way. They don't count toward the threshold, and no Apex test can run a Flow with screens (Flow Test Mode doesn't support them either), so nothing tests them automatically. The list shows how many need testing by hand. Moving logic that doesn't need screens into autolaunched subflows lets Apex tests cover it.
+
 It also reads whether **Deploy processes and flows as active** is already on and says what to do: turn it on once production is ready, or keep coverage up so deployments of active Flows keep working. The setting only affects production, so in a sandbox or scratch org the report points you to production instead.
 
 Pass `--fail-if-not-ready` to exit with code 1 below the threshold. For CI, see [Markdown output](#markdown-output).
 
 ## Pull request gate
 
-`sf flowcov gate` checks every active autolaunched Flow or process that changed between `--from` and `--to` and fails if no Apex test runs it. Add `--min-element-coverage` to also require a share of each Flow's elements to be covered. Flows that don't count (screen Flows, drafts) are skipped.
+`sf flowcov gate` checks every active autolaunched Flow or process that changed between `--from` and `--to` and fails if no Apex test runs it. Add `--min-element-coverage` to also require a share of each Flow's elements to be covered. Drafts and other Flows that don't count are skipped. A changed screen Flow gets the result `REVIEW` instead: Apex tests can't run a Flow with screens, so the gate flags it for testing by hand without failing.
 
 Coverage is read from the target org, so in CI:
 
@@ -219,7 +221,9 @@ DESCRIPTION
   Coverage is read from FlowTestCoverage in the target org. Deploy the branch to the target org and run Apex tests there
   with `sf apex run test --code-coverage` before running the gate. Without `--code-coverage`, Salesforce records no Flow
   coverage. When no Flow in the org has any coverage recorded, the command warns that the tests most likely ran without
-  `--code-coverage`. Flows that don't count toward deploy-as-active (screen Flows, inactive Flows) are skipped.
+  `--code-coverage`. Inactive Flows and other process types that don't count toward deploy-as-active are skipped. A
+  changed active screen Flow gets the result REVIEW: screen Flows don't count, and Apex tests can't run a Flow with
+  screens, so it needs testing by hand. REVIEW doesn't fail the gate.
 
   The gate also fails a Flow when the org has no active version of it, or when its active version is older than its
   latest version. Both usually mean the branch was deployed inactive, so the org's coverage doesn't belong to the
@@ -325,7 +329,8 @@ DESCRIPTION
   uncovered Flows (ranked by how often they change in git) and, for each covered Flow, the Apex tests that run it and
   the elements no test runs yet. Listing those elements takes one Tooling API query per partly covered Flow. Process
   Builder processes are labeled and counted, with a suggestion to migrate them to Flows, since Salesforce no longer
-  supports Process Builder.
+  supports Process Builder. Active screen Flows are listed separately, ranked the same way: they don't count toward the
+  threshold, and Apex tests can't run a Flow with screens, so they need testing by hand.
 
   FlowTestCoverage is filled in when Apex tests run in the org. Run your Apex tests first with coverage turned on (for
   example, `sf apex run test --test-level RunLocalTests --code-coverage --wait 60`) so the report is current. Without

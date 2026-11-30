@@ -6,6 +6,7 @@ import {
   flowNameFromPath,
   isCountedProcessType,
   isProcessBuilder,
+  isScreenFlow,
   PROCESS_BUILDER_ADVICE,
   processTypeLabel,
 } from './flowTypes.js';
@@ -78,8 +79,28 @@ async function contentMismatch(
   return `The org's version ${flow.versionNumber ?? '?'} differs from ${candidate.path ?? 'source'} (${differences.join('; ')}), so coverage may be stale. Deploy the branch, run Apex tests, then rerun the gate.`;
 }
 
-function skipReason(metadata: FlowMetadata | undefined): string | undefined {
+/** The reason for a changed screen Flow, which the gate leaves for a person to test. */
+export const SCREEN_FLOW_REVIEW_REASON =
+  "Screen Flow: it doesn't count toward deploy-as-active coverage and Apex tests can't run it. Test it by hand.";
+
+/** Said under the results when changed screen Flows need testing by hand, else undefined. */
+export function screenFlowReviewNote(result: GateResult): string | undefined {
+  const count = result.flows.filter((f) => f.status === 'review').length;
+  return count === 0
+    ? undefined
+    : `${count} changed screen Flow(s) need testing by hand (Result REVIEW). They don't fail the gate.`;
+}
+
+/** A changed Flow the gate doesn't check against the org: skipped, or left for manual review. */
+function precheck(metadata: FlowMetadata | undefined): Pick<GateFlowResult, 'status' | 'reason'> | undefined {
   if (!metadata) return undefined;
+  const active = !metadata.status || metadata.status === 'Active';
+  if (isScreenFlow(metadata.processType) && active) return { status: 'review', reason: SCREEN_FLOW_REVIEW_REASON };
+  const reason = skipReason(metadata);
+  return reason ? { status: 'skip', reason } : undefined;
+}
+
+function skipReason(metadata: FlowMetadata): string | undefined {
   if (!isCountedProcessType(metadata.processType)) {
     return `Process type ${metadata.processType ?? 'unknown'} does not count toward deploy-as-active coverage.`;
   }
@@ -125,8 +146,8 @@ export async function evaluateGate(options: GateOptions): Promise<GateResult> {
       });
       continue;
     }
-    const reason = skipReason(candidate.metadata);
-    if (reason) results.push({ flowName: candidate.flowName, path: candidate.path, status: 'skip', reason, tests: [] });
+    const outcome = precheck(candidate.metadata);
+    if (outcome) results.push({ flowName: candidate.flowName, path: candidate.path, ...outcome, tests: [] });
     else toCheck.push(candidate);
   }
 
@@ -151,7 +172,15 @@ export async function evaluateGate(options: GateOptions): Promise<GateResult> {
       elementCoveragePercent: flow.elementCoveragePercent,
       tests: flow.tests,
     };
-    if (!isCountedProcessType(flow.processType)) {
+    if (isScreenFlow(flow.processType) && flow.versionState !== 'noActiveVersion') {
+      results.push({
+        ...base,
+        versionNumber: flow.versionNumber,
+        status: 'review',
+        reason: SCREEN_FLOW_REVIEW_REASON,
+        tests: [],
+      });
+    } else if (!isCountedProcessType(flow.processType)) {
       results.push({
         ...details,
         status: 'skip',

@@ -155,6 +155,32 @@ describe('OrgCoverageSource.listActiveCountedFlows', () => {
   });
 });
 
+describe('OrgCoverageSource.listActiveScreenFlows', () => {
+  it('lists active screen Flow versions with qualified names', async () => {
+    const { query, calls } = fakeQuery({
+      Flow: [
+        flowRec(A, 'Intake', { ProcessType: 'Flow' }),
+        flowRec(B, 'Survey', {
+          ProcessType: 'Flow',
+          VersionNumber: 5,
+          Definition: { DeveloperName: 'Survey', NamespacePrefix: 'ns' },
+        }),
+      ],
+    });
+    expect(await new OrgCoverageSource(query).listActiveScreenFlows()).toEqual([
+      { flowName: 'Intake', versionNumber: 2 },
+      { flowName: 'ns__Survey', versionNumber: 5 },
+    ]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("WHERE Status = 'Active' AND ProcessType = 'Flow'");
+  });
+
+  it('uses the Flow Id when the definition is missing', async () => {
+    const { query } = fakeQuery({ Flow: [flowRec(A, 'x', { ProcessType: 'Flow', Definition: null })] });
+    expect(await new OrgCoverageSource(query).listActiveScreenFlows()).toEqual([{ flowName: A, versionNumber: 2 }]);
+  });
+});
+
 describe('OrgCoverageSource.getFlowCoverage', () => {
   it('reads the active version, or the latest when none is active', async () => {
     const { query, calls } = fakeQuery({

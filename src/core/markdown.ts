@@ -1,7 +1,8 @@
 import { describeElements } from './elementCoverage.js';
 import { deployAsActiveAdvice } from './flowSettings.js';
 import { isProcessBuilder, PROCESS_BUILDER_ADVICE, processTypeLabel } from './flowTypes.js';
-import { coverageLines, ELEMENT_COVERAGE_NOTE } from './readiness.js';
+import { screenFlowReviewNote } from './gate.js';
+import { coverageLines, ELEMENT_COVERAGE_NOTE, screenFlowNote } from './readiness.js';
 import type { FlowTestRef, GateResult, ReadinessResult } from './types.js';
 
 /** Output formats the `readiness` and `gate` commands print. */
@@ -111,6 +112,21 @@ export function readinessMarkdown(result: ReadinessResult): string {
       ),
       '',
       ELEMENT_COVERAGE_NOTE,
+      '',
+    );
+  }
+
+  if (result.screenFlows.length > 0) {
+    const showChanges = result.screenFlows.some((f) => f.changes !== undefined);
+    lines.push(
+      `### Screen Flows (${result.screenFlows.length})`,
+      '',
+      screenFlowNote(result),
+      '',
+      ...table(
+        ['Flow', 'Version', ...(showChanges ? ['Changes'] : [])],
+        result.screenFlows.map((f) => [code(f.flowName), f.versionNumber, ...(showChanges ? [f.changes] : [])]),
+      ),
     );
   }
   return `${lines.join('\n').trimEnd()}\n`;
@@ -153,5 +169,7 @@ export function gateMarkdown(result: GateResult): string {
     ...result.warnings,
   ];
   lines.push(...alert('WARNING', warnings));
+  const review = screenFlowReviewNote(result);
+  if (review) lines.push(...alert('NOTE', [review]));
   return `${lines.join('\n').trimEnd()}\n`;
 }
