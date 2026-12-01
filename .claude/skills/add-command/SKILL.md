@@ -8,6 +8,8 @@ metadata:
 
 # Adding a flowcov command
 
+CONTRIBUTING.md has the human-facing version of these steps. When a rule here changes, update it there too.
+
 Commands stay thin. Logic lives in `src/core` where it's unit-tested without an org.
 
 1. **Core logic**: `src/core/<feature>.ts`. Take a `CoverageSource` (see `src/core/types.ts`) rather than a connection, so tests can pass `fakeSource(...)`. Put shared result types in `src/core/types.ts`.

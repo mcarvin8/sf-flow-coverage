@@ -8,6 +8,8 @@ metadata:
 
 # Verifying changes
 
+CONTRIBUTING.md has the human-facing version of these steps. When a rule here changes, update it there too.
+
 Uses npm (not yarn), Biome (not ESLint/Prettier), and Vitest (not Mocha/nyc). Scripts run through wireit, which caches results.
 
 | Command | What it does |

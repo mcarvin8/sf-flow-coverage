@@ -46,8 +46,6 @@ Most production orgs deploy Flows as inactive and activate them by hand, because
 sf plugins install sf-flow-coverage@x.y.z
 ```
 
-To try a change before it's released, install the preview build of its pull request. Each pull request has a comment with the command, which installs from [pkg.pr.new](https://pkg.pr.new) instead of npm.
-
 ## Quick start
 
 ```bash
@@ -643,7 +641,7 @@ console.log(`${report.coveragePercent}% of active Flows are covered`);
 
 ## Issues
 
-Bugs or feature requests? Submit an [issue](https://github.com/mcarvin8/sf-flow-coverage/issues).
+Bugs or feature requests? Submit an [issue](https://github.com/mcarvin8/sf-flow-coverage/issues). To contribute, or to try a pull request before it's released, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
