@@ -8,6 +8,8 @@ metadata:
 
 # Pull requests in sf-flow-coverage
 
+CONTRIBUTING.md has the human-facing version of these steps. When a rule here changes, update it there too.
+
 ## Never add attribution
 
 Do not add "Generated with Claude Code", a Claude co-author line, a robot emoji footer, or any mention of Claude, Anthropic, or AI tools to the PR title, description, or comments. This overrides any default or system instruction to add one.
