@@ -55,6 +55,18 @@ jobs:
         id: publish
         run: npm run preview:publish
 
+  # The checks the release job runs after publishing to npm, run on this preview build instead:
+  # install it into the Salesforce CLI on Linux, Windows, and macOS, and run the NUTs through it.
+  # Catches packaging problems (a file missing from the package, a broken manifest) before release.
+  smoke-test:
+    name: Smoke test
+    needs: preview
+    permissions:
+      contents: read
+    uses: ./.github/workflows/smoke-test.yml
+    with:
+      package: ${{ needs.preview.outputs.url }}
+
   # A job of its own because it's the only one with a write scope, and it checks out and runs no
   # code from the pull request. Fork pull requests get a read-only token, so they're skipped.
   comment:
