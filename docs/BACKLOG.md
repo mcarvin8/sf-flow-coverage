@@ -127,6 +127,16 @@ The CI example posts the gate's whole report, diagrams included, as one pull req
 - In the CI example, post each file as its own comment, keyed by Flow (`comment-tag: flow-coverage-<FlowName>`), so each push updates it.
 - A Flow a later push no longer changes keeps its old comment, since nothing deletes it. Either delete those comments in the workflow or mark them out of date.
 
+### 31. NUTs against a real org
+
+The NUTs, and the smoke test that reruns them on each pull request's preview build and after each release, only run `scaffold`: `readiness`, `gate`, and `transform` need an org with Flow coverage recorded, so nothing tests them end to end through the CLI. Add NUTs that create a scratch org, give it known coverage, and check each command's exact results.
+
+- A separate NUT file (such as `test/commands/flowcov/org.nut.ts`) with its own Vitest config or file pattern, so `npm run test:nuts`, the OS matrix, and the smoke test stay org-free and fast.
+- `TestSession.create` with a scratch org from a Dev Hub, deleted by `session.clean()` in `afterAll`. Create it with `duration: 1` so a cancelled run's org expires the next day instead of holding a scratch org slot.
+- Each run deploys the fixture project, runs `sf apex run test --code-coverage`, then checks `readiness` (percentage and ranking), `gate` (pass, fail, and the coverage diagram), and `transform` (report contents). The fixture needs Flows with known outcomes: one an Apex test covers, one it doesn't, and one it covers only in part, and it must deploy and pass its tests in a fresh scratch org.
+- The Dev Hub must last: a standard Developer Edition org with Dev Hub enabled, not a trial or Agentforce org that expires. CI logs in with a connected app and JWT key, or an auth URL, in the `TESTKIT_*` secrets `test.yml` already reads; none are set in the repository yet.
+- A Developer Edition Dev Hub allows only a few scratch orgs a day, so run these NUTs in one job (Linux, Node.js LTS), not the OS matrix: by hand, on a pull request label, nightly, and before a release.
+
 ## Smaller items
 
 ### 12. List uncovered elements
