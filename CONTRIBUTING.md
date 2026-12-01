@@ -48,6 +48,7 @@ sf plugins unlink sf-flow-coverage   # when you're done
 | `npm run lint:dependencies` | knip: unused files, exports, and dependencies |
 | `npm run format` | Formats `src` and `test` with Biome |
 | `npm run test:nuts` | Runs the commands through the real CLI; no org needed |
+| `npm run test:nuts:org` | Runs readiness, gate, and transform against a scratch org; needs a Dev Hub (see below) |
 | `npm run test:mutation:incremental` | Mutation testing (Stryker) on the `src` files you changed |
 | `npm run readme` | Regenerates the command reference in the README |
 
@@ -56,6 +57,20 @@ Coverage must stay at or above 95% for lines, statements, branches, and function
 Scaffold's generated Apex is snapshot-tested. When you change a template on purpose, update the snapshot with `npx vitest run test/core/apexTemplate.test.ts -u` and read the diff: the generated Apex must still compile.
 
 On Windows, run Vitest from a path with an upper-case drive letter (`C:\...`, not `c:\...`). With a lower-case one, every test file fails with `TypeError: Cannot read properties of undefined (reading 'config')`.
+
+### Org NUTs
+
+`test/org-nuts` creates a one-day scratch org, deploys `test/fixtures/org-project` (three Flows with known coverage and the Apex test that gives it to them), runs that test with `--code-coverage`, checks the results of `readiness`, `gate`, and `transform`, and deletes the scratch org. To run them locally, give testkit your Dev Hub's auth URL:
+
+```bash
+# bash; in PowerShell, $env:TESTKIT_AUTH_URL = (sf org auth show-sfdx-auth-url --target-org <dev hub> --json | ConvertFrom-Json).result.sfdxAuthUrl
+export TESTKIT_AUTH_URL=$(sf org auth show-sfdx-auth-url --target-org <dev hub> --json | node -p "JSON.parse(require('fs').readFileSync(0)).result.sfdxAuthUrl")
+npm run test:nuts:org
+```
+
+`sf org display --verbose` no longer shows the auth URL, so testkit's `TESTKIT_HUB_USERNAME` shortcut doesn't work. A Developer Edition Dev Hub allows only a few active scratch orgs, so free one if the run fails with `LIMIT_EXCEEDED`.
+
+In CI, the **Org NUTs** workflow runs them weekly, by hand, and on pull requests labeled `org-nuts`. Add the label when a change touches how the commands read the org, such as the Tooling API queries or the coverage calculation.
 
 ## Changing a command
 
@@ -75,6 +90,8 @@ docs: explain the coverage threshold
 ```
 
 Releases are automated with release-please, which picks the next version from these messages: `feat` is a minor release, `fix` a patch, and `feat!`/`fix!` (or a `BREAKING CHANGE:` footer) a major one. `docs`, `test`, `refactor`, `build`, `ci`, and `chore` don't release on their own.
+
+Before merging release-please's release pull request, add the `org-nuts` label to it and wait for the **Org NUTs** check to pass. release-please opens that pull request with the workflow token, which doesn't start other workflows, so the release pull request gets no checks of its own; adding the label yourself starts the org NUTs on exactly what's about to be published.
 
 Pull requests are squash-merged, so the pull request title becomes the commit message and must follow the same format. In the description, say what changed, why (link the issue), and how you tested it, including anything you checked against a real org.
 
