@@ -4,7 +4,7 @@ import { emailAlertReader } from '../../core/emailAlerts.js';
 import { lookupFilterReader } from '../../core/lookupFilters.js';
 import { OrgCoverageSource } from '../../core/orgCoverageSource.js';
 import { picklistValueReader } from '../../core/recordTypes.js';
-import { scaffoldTests } from '../../core/scaffold.js';
+import { findActiveScreenFlows, scaffoldTests } from '../../core/scaffold.js';
 import { describeObject, metadataRead, toolingQuery } from '../../core/toolingQuery.js';
 import type { ScaffoldResult } from '../../core/types.js';
 import { validationRuleReader } from '../../core/validationRules.js';
@@ -25,6 +25,11 @@ export default class FlowcovScaffold extends SfCommand<ScaffoldResult> {
     }),
     uncovered: Flags.boolean({
       summary: messages.getMessage('flags.uncovered.summary'),
+      default: false,
+    }),
+    'screen-flows': Flags.boolean({
+      summary: messages.getMessage('flags.screen-flows.summary'),
+      description: messages.getMessage('flags.screen-flows.description'),
       default: false,
     }),
     'target-org': Flags.optionalOrg({ summary: messages.getMessage('flags.target-org.summary') }),
@@ -57,15 +62,17 @@ export default class FlowcovScaffold extends SfCommand<ScaffoldResult> {
     const flowNames = [...(flags.flow ?? [])];
     const connection = flags['target-org']?.getConnection(flags['api-version']);
 
+    if (!flags.uncovered && !flags['screen-flows'] && flowNames.length === 0) {
+      throw new SfError(messages.getMessage('error.noInput'));
+    }
     if (flags.uncovered) {
       if (!connection) throw new SfError(messages.getMessage('error.uncoveredNeedsOrg'));
       const source = new OrgCoverageSource(toolingQuery(connection));
       const flows = await source.listActiveCountedFlows();
       // Managed (namespaced) Flows are not in the project, so only local names are useful.
       flowNames.push(...flows.filter((f) => !f.covered && !f.flowName.includes('__')).map((f) => f.flowName));
-    } else if (flowNames.length === 0) {
-      throw new SfError(messages.getMessage('error.noInput'));
     }
+    if (flags['screen-flows']) flowNames.push(...(await findActiveScreenFlows(flags['project-dir'])));
 
     const result = await scaffoldTests({
       flowNames,
@@ -99,7 +106,11 @@ export default class FlowcovScaffold extends SfCommand<ScaffoldResult> {
       );
     }
     if (result.created.length === 0 && result.skipped.length === 0 && result.testPlans.length === 0) {
-      this.log('No uncovered Flows to scaffold.');
+      this.log(
+        flags['screen-flows'] && !flags.uncovered
+          ? 'No active screen Flows in the project.'
+          : 'No uncovered Flows to scaffold.',
+      );
     }
     return result;
   }

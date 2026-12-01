@@ -590,10 +590,37 @@ describe('flowcov commands', { timeout: 30_000 }, () => {
       expect(logged()).toContain('No uncovered Flows to scaffold.');
     });
 
-    it('requires --flow or --uncovered', async () => {
+    it('requires --flow, --uncovered, or --screen-flows', async () => {
       await expect(FlowcovScaffold.run(['--project-dir', FIXTURE_PROJECT])).rejects.toThrow(
-        /Provide --flow or --uncovered/,
+        /Provide --flow, --uncovered, or --screen-flows/,
       );
+    });
+
+    it('writes a test plan for every active screen Flow with --screen-flows, without an org', async () => {
+      await $$.stubConfig({});
+      const result = await FlowcovScaffold.run([
+        '--screen-flows',
+        '--project-dir',
+        FIXTURE_PROJECT,
+        '--test-plan-dir',
+        join(out, 'plans'),
+        '--dry-run',
+      ]);
+      expect(result.testPlans.map((p) => p.flowName)).toEqual(['Intake_Screen']);
+      expect(result.created).toEqual([]);
+      expect(logged()).toContain('Would create a manual test plan for the screen Flow Intake_Screen');
+    });
+
+    it('says so when the project has no active screen Flows', async () => {
+      await $$.stubConfig({});
+      const empty = mkdtempSync(join(tmpdir(), 'sf-flow-coverage-empty-'));
+      try {
+        writeFileSync(join(empty, 'sfdx-project.json'), '{"packageDirectories":[{"path":"force-app","default":true}]}');
+        await FlowcovScaffold.run(['--screen-flows', '--project-dir', empty]);
+        expect(logged()).toContain('No active screen Flows in the project.');
+      } finally {
+        rmSync(empty, { recursive: true, force: true });
+      }
     });
 
     it('requires an org for --uncovered', async () => {

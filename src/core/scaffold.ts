@@ -253,6 +253,24 @@ async function exists(path: string): Promise<boolean> {
 export const DEFAULT_TEST_PLAN_DIR = 'flow-test-plans';
 
 /**
+ * The active screen Flows in the project's Flow files, by API name, sorted. Read from the files
+ * alone, so no org is needed. Files that can't be read as Flows, drafts, and other process types
+ * are left out.
+ */
+export async function findActiveScreenFlows(projectDir: string): Promise<string[]> {
+  const names: string[] = [];
+  for (const [flowName, path] of await findFlowFiles(projectDir)) {
+    try {
+      const flow = parseFlowXml(flowName, await readFile(path, 'utf8'));
+      if (isScreenFlow(flow.processType) && flow.status === 'Active') names.push(flowName);
+    } catch {
+      // Not a Flow file; --flow reports these when named.
+    }
+  }
+  return names.sort();
+}
+
+/**
  * Writes a Markdown test plan for a screen Flow, which no Apex test can run, instead of an Apex
  * test. Honors `force` and `dryRun` the same way test classes do.
  */

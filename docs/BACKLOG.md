@@ -103,12 +103,7 @@ Done: `scaffold --flow <screen Flow>` writes a Markdown checklist, `flow-test-pl
 
 ### 32. Test plans for every screen Flow at once
 
-`--uncovered` leaves screen Flows out by design, since they don't count toward the requirement, so a test plan for each one means naming it with `--flow`. Add a boolean `--screen-flows` to `scaffold` that writes a plan for every active screen Flow.
-
-- Find them in the project's Flow files (process type `Flow`, status `Active`), so it works without an org, as plans only need the metadata. With `--target-org`, optionally limit the list to screen Flows active in the org.
-- Combine with the other flags: `--uncovered --screen-flows` writes Apex tests for the uncovered Flows and plans for every screen Flow; `--flow` still picks single Flows. The error without input becomes "Provide --flow, --uncovered, or --screen-flows".
-- Leave existing plans alone unless `--force` is given, since testers may have checked items off; `--dry-run` lists what would be written.
-- Skip draft and inactive screen Flows, as `gate` and `readiness` do.
+Done: `scaffold --screen-flows` writes a test plan for every screen Flow whose project file has status `Active`, read from the files alone, so it needs no org. It combines with `--uncovered` (Apex tests and plans in one run) and `--flow`, keeps plans that already exist unless `--force` is given, and says so when the project has no active screen Flows. Not done: limiting the list to screen Flows active in the org, since `--target-org` falls back to the default org and would narrow the list without being asked.
 
 ## CI and reporting
 

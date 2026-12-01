@@ -45,6 +45,17 @@ describe('flowcov scaffold NUTs', () => {
     expect(existsSync(join(project, 'flow-test-plans'))).toBe(false);
   });
 
+  it('writes a test plan for every active screen Flow with --screen-flows', () => {
+    const plans = join(out, 'all-plans');
+    const result = execCmd<ScaffoldResult>(
+      `flowcov scaffold --screen-flows --project-dir ${project} --output-dir ${out} --test-plan-dir ${plans} --json`,
+      { ensureExitCode: 0 },
+    ).jsonOutput?.result;
+    expect(result?.testPlans.map((p) => p.flowName)).toEqual(['Intake_Screen']);
+    expect(result?.created).toEqual([]);
+    expect(existsSync(join(plans, 'Intake_Screen.md'))).toBe(true);
+  });
+
   it('skips Flows it has no metadata file for', () => {
     const result = execCmd<ScaffoldResult>(
       `flowcov scaffold --flow Missing_Flow --project-dir ${project} --output-dir ${out} --json`,
