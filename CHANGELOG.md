@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.13.0](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.12.0...v0.13.0) (2026-12-01)
+
+
+### Features
+
+* **gate:** add --diagram-dir to write each coverage diagram to its own file ([#92](https://github.com/mcarvin8/sf-flow-coverage/issues/92)) ([e4b2882](https://github.com/mcarvin8/sf-flow-coverage/commit/e4b28829396380ce68785b76a374be02e54fac3c))
+* **scaffold:** add --screen-flows to write a test plan for every active screen Flow ([#90](https://github.com/mcarvin8/sf-flow-coverage/issues/90)) ([aa94cba](https://github.com/mcarvin8/sf-flow-coverage/commit/aa94cba25d8373792814f1becf2e226f61cff35d))
+
 ## [0.12.0](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.11.0...v0.12.0) (2026-11-30)
 
 

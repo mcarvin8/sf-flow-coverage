@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 env:
-  FLOWCOV_VERSION: 0.12.0 # x-release-please-version
+  FLOWCOV_VERSION: 0.13.0 # x-release-please-version
   SF_DISABLE_TELEMETRY: true
 
 jobs:
