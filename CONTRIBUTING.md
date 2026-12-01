@@ -78,4 +78,4 @@ Releases are automated with release-please, which picks the next version from th
 
 Pull requests are squash-merged, so the pull request title becomes the commit message and must follow the same format. In the description, say what changed, why (link the issue), and how you tested it, including anything you checked against a real org.
 
-Before you push, run `npm run build` and `npm run test`. CI runs lint, knip, unit tests on Linux, Windows, and macOS with three Node.js versions, and the NUTs.
+Before you push, run `npm run build` and `npm run test`. CI runs lint, knip, unit tests on Linux, Windows, and macOS with three Node.js versions, and the NUTs. It also publishes a preview build of the pull request and runs the smoke test on it: the same checks a release runs after publishing to npm, installing the package into the Salesforce CLI and running the NUTs through it.
