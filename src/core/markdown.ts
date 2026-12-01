@@ -9,7 +9,7 @@ import {
   screenFlowRows,
   untestedSubflowNote,
 } from './readiness.js';
-import type { FlowTestRef, GateResult, ReadinessResult } from './types.js';
+import type { FlowTestRef, GateFlowResult, GateResult, ReadinessResult } from './types.js';
 
 /** Output formats the `readiness` and `gate` commands print. */
 export const OUTPUT_FORMATS = ['human', 'markdown'] as const;
@@ -141,7 +141,7 @@ export function readinessMarkdown(result: ReadinessResult): string {
  * The gate's results as Markdown, for a pull request comment or a GitHub job summary
  * (`$GITHUB_STEP_SUMMARY`).
  */
-export function gateMarkdown(result: GateResult): string {
+export function gateMarkdown(result: GateResult, options: GateMarkdownOptions = {}): string {
   const lines = ['## Flow coverage gate', ''];
   if (result.flows.length === 0) {
     lines.push('No Flows changed. Nothing to check.');
@@ -176,36 +176,66 @@ export function gateMarkdown(result: GateResult): string {
   lines.push(...alert('WARNING', warnings));
   const review = screenFlowReviewNote(result);
   if (review) lines.push(...alert('NOTE', [review]));
-  lines.push(...diagramSection(result));
+  lines.push(...diagramSection(result, options.diagramDir));
   return `${lines.join('\n').trimEnd()}\n`;
 }
 
 /** Most uncovered elements listed for a Flow too large to draw. */
 const MAX_LISTED_WITHOUT_DIAGRAM = 20;
 
-/** Each drawn Flow in a collapsed section, so large diagrams don't push the results off screen. */
-function diagramSection(result: GateResult): string[] {
-  const flows = result.flows.filter((f) => f.diagram || f.diagramNote);
-  if (flows.length === 0) return [];
-  const lines = [
-    '### Coverage diagrams',
-    '',
-    '✅ marks elements an Apex test runs and ❌ elements no test runs. Dotted arrows are fault paths.',
-    '',
-  ];
-  for (const flow of flows) {
-    const coverage =
-      flow.elementCoveragePercent === undefined ? '' : `: ${flow.elementCoveragePercent}% of elements run`;
-    lines.push('<details>', `<summary><code>${flow.flowName}</code>${coverage}</summary>`, '');
-    if (flow.diagram) {
-      lines.push('```mermaid', flow.diagram, '```');
-    } else {
-      lines.push(flow.diagramNote as string);
-      if (flow.uncoveredElements?.length) {
-        lines.push('', `Not run by any test: ${describeElements(flow.uncoveredElements, MAX_LISTED_WITHOUT_DIAGRAM)}.`);
-      }
-    }
-    lines.push('', '</details>', '');
+export type GateMarkdownOptions = {
+  /** Where the coverage diagrams were written, one file per Flow; the report then names it instead of drawing them. */
+  diagramDir?: string;
+};
+
+const DIAGRAM_LEGEND =
+  '✅ marks elements an Apex test runs and ❌ elements no test runs. Dotted arrows are fault paths.';
+
+/** Whether the gate drew (or tried to draw) a coverage diagram for the Flow. */
+export const hasCoverageDiagram = (flow: GateFlowResult): boolean => !!(flow.diagram || flow.diagramNote);
+
+const coveragePhrase = (flow: GateFlowResult): string =>
+  flow.elementCoveragePercent === undefined ? '' : `${flow.elementCoveragePercent}% of elements run`;
+
+/** The Mermaid diagram, or for a Flow too large to draw, the note and the elements no test runs. */
+function diagramBody(flow: GateFlowResult): string[] {
+  if (flow.diagram) return ['```mermaid', flow.diagram, '```'];
+  const lines = [flow.diagramNote as string];
+  if (flow.uncoveredElements?.length) {
+    lines.push('', `Not run by any test: ${describeElements(flow.uncoveredElements, MAX_LISTED_WITHOUT_DIAGRAM)}.`);
   }
   return lines;
+}
+
+/**
+ * Each drawn Flow in a collapsed section, so large diagrams don't push the results off screen. With
+ * `diagramDir`, the diagrams are in files instead, and the section says where.
+ */
+function diagramSection(result: GateResult, diagramDir?: string): string[] {
+  const flows = result.flows.filter(hasCoverageDiagram);
+  if (flows.length === 0) return [];
+  if (diagramDir) {
+    return [
+      '### Coverage diagrams',
+      '',
+      `Coverage diagrams for ${flows.length} Flow(s) are in ${code(diagramDir)}, one file per Flow: ${flows.map((f) => code(f.flowName)).join(', ')}.`,
+      '',
+    ];
+  }
+  const lines = ['### Coverage diagrams', '', DIAGRAM_LEGEND, ''];
+  for (const flow of flows) {
+    const coverage = coveragePhrase(flow);
+    lines.push('<details>', `<summary><code>${flow.flowName}</code>${coverage ? `: ${coverage}` : ''}</summary>`, '');
+    lines.push(...diagramBody(flow), '', '</details>', '');
+  }
+  return lines;
+}
+
+/** One Flow's coverage diagram as a Markdown document of its own, for `gate --diagram-dir`. */
+export function flowDiagramMarkdown(flow: GateFlowResult): string {
+  const coverage = coveragePhrase(flow);
+  const lines = [`# Coverage diagram: ${code(flow.flowName)}`, ''];
+  if (coverage) lines.push(`${coverage[0].toUpperCase()}${coverage.slice(1)} by Apex tests.`, '');
+  lines.push(DIAGRAM_LEGEND, '', ...diagramBody(flow));
+  return `${lines.join('\n')}\n`;
 }

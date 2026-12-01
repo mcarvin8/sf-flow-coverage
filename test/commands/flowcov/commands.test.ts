@@ -306,6 +306,24 @@ describe('flowcov commands', { timeout: 30_000 }, () => {
       expect(off.flows[0].diagram).toBeUndefined();
     });
 
+    it('writes each coverage diagram to its own file with --diagram-dir', async () => {
+      orgFlows.value = [coverage('Good', { coveredElementNames: ['a'] })];
+      const dir = join(out, 'diagrams');
+      const args = ['--target-org', testOrg.username, '--flow', 'Good', '--diagram', 'all', '--diagram-dir', dir];
+      const markdown = await FlowcovGate.run([...args, '--output-format', 'markdown']);
+      expect(markdown.flows[0].diagramPath).toBe(join(dir, 'Good.md'));
+      expect(readFileSync(join(dir, 'Good.md'), 'utf8')).toContain('```mermaid');
+      expect(logged()).toContain('one file per Flow: `Good`.');
+      expect(logged()).not.toContain('```mermaid');
+
+      await FlowcovGate.run(args);
+      expect(logged()).toContain(`Wrote 1 coverage diagram(s) to ${dir}.`);
+
+      const off = await FlowcovGate.run([...args.slice(0, 4), '--diagram', 'off', '--diagram-dir', join(out, 'none')]);
+      expect(off.flows[0].diagramPath).toBeUndefined();
+      expect(logged()).toContain('--diagram-dir has no effect with --diagram off');
+    });
+
     it('passes named Flows that are covered', async () => {
       orgFlows.value = [coverage('Good')];
       const result = await FlowcovGate.run(['--target-org', testOrg.username, '--flow', 'Good']);

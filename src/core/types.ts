@@ -265,6 +265,8 @@ export type GateFlowResult = {
   diagram?: string;
   /** Why the Flow has no diagram although `--diagram` asked for one, such as too many elements. */
   diagramNote?: string;
+  /** The file the diagram was written to (`--diagram-dir`). */
+  diagramPath?: string;
 };
 
 /** What the gate does when the org's Flow content differs from source. */
