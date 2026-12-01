@@ -101,6 +101,15 @@ Done: `readiness` reads each active screen Flow's content from the org (one Tool
 
 Done: `scaffold --flow <screen Flow>` writes a Markdown checklist, `flow-test-plans/<Flow>.md` (or `--test-plan-dir`), instead of skipping the Flow. It has one section per path through its screens, decision outcomes (with their conditions), wait events, and fault paths, worked out from the Flow's metadata. Each loop body is followed once, and a path that returns to an earlier screen ends there. Up to 25 paths are listed, and up to 1,000 are counted.
 
+### 32. Test plans for every screen Flow at once
+
+`--uncovered` leaves screen Flows out by design, since they don't count toward the requirement, so a test plan for each one means naming it with `--flow`. Add a boolean `--screen-flows` to `scaffold` that writes a plan for every active screen Flow.
+
+- Find them in the project's Flow files (process type `Flow`, status `Active`), so it works without an org, as plans only need the metadata. With `--target-org`, optionally limit the list to screen Flows active in the org.
+- Combine with the other flags: `--uncovered --screen-flows` writes Apex tests for the uncovered Flows and plans for every screen Flow; `--flow` still picks single Flows. The error without input becomes "Provide --flow, --uncovered, or --screen-flows".
+- Leave existing plans alone unless `--force` is given, since testers may have checked items off; `--dry-run` lists what would be written.
+- Skip draft and inactive screen Flows, as `gate` and `readiness` do.
+
 ## CI and reporting
 
 ### 8. `sf flowcov transform`

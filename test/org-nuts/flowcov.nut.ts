@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execCmd, TestSession } from '@salesforce/cli-plugins-testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -80,13 +80,18 @@ describe('flowcov commands against a scratch org', () => {
     expect(result?.flows.find((f) => f.flowName === FULL)?.diagram).toBeUndefined();
   });
 
-  it('gate draws the coverage diagram in its Markdown report', () => {
-    const output = execCmd(`flowcov gate --target-org ${username} --flow ${PARTIAL} --output-format markdown`, {
-      ensureExitCode: 0,
+  it('gate draws a coverage diagram for each Flow in its Markdown report', () => {
+    const flags = FLOWS.map((name) => `--flow ${name}`).join(' ');
+    const output = execCmd(`flowcov gate --target-org ${username} ${flags} --output-format markdown --diagram all`, {
+      ensureExitCode: 1,
     }).shellOutput.stdout;
-    expect(output).toContain('**Passed** for 1 Flow(s).');
-    expect(output).toContain('```mermaid');
-    expect(output).toContain(`<summary><code>${PARTIAL}</code>`);
+    expect(output).toContain('**Failed** for 1 of 3 Flow(s).');
+    expect(output.match(/```mermaid/g)).toHaveLength(FLOWS.length);
+    for (const name of FLOWS) expect(output).toContain(`<summary><code>${name}</code>`);
+
+    // In CI, add the report to the job summary, so a change to how diagrams are drawn can be
+    // checked by eye as GitHub renders them, from a real org.
+    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${output}\n`);
   });
 
   it('transform writes element coverage for each Flow file', () => {
