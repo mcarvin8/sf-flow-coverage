@@ -36,9 +36,9 @@ Exits with code 1 when any Flow fails.
 
   <%= config.bin %> <%= command.id %> --target-org ci-sandbox --from origin/main --exclude "Legacy_*" --output-format markdown
 
-- Add a coverage diagram for every checked Flow to the job summary:
+- Draw a coverage diagram for every checked Flow in the Markdown report:
 
-  <%= config.bin %> <%= command.id %> --target-org ci-sandbox --from origin/main --output-format markdown --diagram all >> "$GITHUB_STEP_SUMMARY"
+  <%= config.bin %> <%= command.id %> --target-org ci-sandbox --from origin/main --output-format markdown --diagram all
 
 - Check named Flows without git:
 

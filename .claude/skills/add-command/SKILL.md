@@ -11,7 +11,7 @@ metadata:
 Commands stay thin. Logic lives in `src/core` where it's unit-tested without an org.
 
 1. **Core logic**: `src/core/<feature>.ts`. Take a `CoverageSource` (see `src/core/types.ts`) rather than a connection, so tests can pass `fakeSource(...)`. Put shared result types in `src/core/types.ts`.
-2. **Messages**: `messages/flowcov.<name>.md` with `# summary`, `# description`, `# examples` (use `<%= config.bin %> <%= command.id %>`), and `# flags.<flag>.summary` per flag. Write summaries as one plain sentence.
+2. **Messages**: `messages/flowcov.<name>.md` with `# summary`, `# description`, `# examples` (use `<%= config.bin %> <%= command.id %>`), and `# flags.<flag>.summary` per flag. Write summaries as one plain sentence. Keep each example command short enough that `    $ sf flowcov <name> ...` stays under 120 characters: `oclif readme` wraps longer ones with `\` on Linux and `^` on Windows, so the README differs between the release job and the Windows pre-push hook. `test/commands/flowcov/examples.test.ts` checks this.
 3. **Command**: `src/commands/flowcov/<name>.ts`, copying the shape of `gate.ts`:
    - `Messages.loadMessages('sf-flow-coverage', 'flowcov.<name>')`
    - `Flags.requiredOrg()` / `Flags.optionalOrg()` + `Flags.orgApiVersion()` when it reads the org; build the source with `new OrgCoverageSource(toolingQuery(connection))`.
