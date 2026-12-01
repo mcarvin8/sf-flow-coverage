@@ -129,13 +129,7 @@ The CI example posts the gate's whole report, diagrams included, as one pull req
 
 ### 31. NUTs against a real org
 
-The NUTs, and the smoke test that reruns them on each pull request's preview build and after each release, only run `scaffold`: `readiness`, `gate`, and `transform` need an org with Flow coverage recorded, so nothing tests them end to end through the CLI. Add NUTs that create a scratch org, give it known coverage, and check each command's exact results.
-
-- A separate NUT file (such as `test/commands/flowcov/org.nut.ts`) with its own Vitest config or file pattern, so `npm run test:nuts`, the OS matrix, and the smoke test stay org-free and fast.
-- `TestSession.create` with a scratch org from a Dev Hub, deleted by `session.clean()` in `afterAll`. Create it with `duration: 1` so a cancelled run's org expires the next day instead of holding a scratch org slot.
-- Each run deploys the fixture project, runs `sf apex run test --code-coverage`, then checks `readiness` (percentage and ranking), `gate` (pass, fail, and the coverage diagram), and `transform` (report contents). The fixture needs Flows with known outcomes: one an Apex test covers, one it doesn't, and one it covers only in part, and it must deploy and pass its tests in a fresh scratch org.
-- The Dev Hub must last: a standard Developer Edition org with Dev Hub enabled, not a trial or Agentforce org that expires. CI logs in with a connected app and JWT key, or an auth URL, in the `TESTKIT_*` secrets `test.yml` already reads; none are set in the repository yet.
-- A Developer Edition Dev Hub allows only a few scratch orgs a day, so run these NUTs in one job (Linux, Node.js LTS), not the OS matrix: by hand, on a pull request label, nightly, and before a release.
+Done: `npm run test:nuts:org` (`test/org-nuts`, its own Vitest config, left out of `npm run test:nuts` and the smoke test) creates a one-day scratch org from a Dev Hub, deploys `test/fixtures/org-project` (one Flow an Apex test covers in full, one in part, one not at all), runs that test with `--code-coverage`, checks `readiness`, `gate` (results, exit code, and the coverage diagram in JSON and Markdown), and `transform`, and deletes the org. The **Org NUTs** workflow runs it in one Linux job, weekly, by hand, and on pull requests labeled `org-nuts` (not Dependabot or forks), with the Dev Hub's auth URL in `TESTKIT_AUTH_URL`. Release pull requests get the label by hand, since release-please's token doesn't start workflows. Possible next steps: a Flow covered only on a latest inactive version, and `gate --from` with a git history in the fixture.
 
 ## Smaller items
 
