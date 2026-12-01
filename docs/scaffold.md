@@ -104,4 +104,4 @@ The plan has one checklist per path through the Flow, covering each decision out
 
 Each loop is followed once with several items and once with none. A Flow with more than 25 paths lists the first 25 and says how many more there are.
 
-Name screen Flows with `--flow`. `--uncovered` only includes Flows that count toward the requirement.
+`--uncovered` only includes Flows that count toward the requirement. Name screen Flows with `--flow`, or pass `--screen-flows` for a plan for every active screen Flow in the project, read from its Flow files without an org.

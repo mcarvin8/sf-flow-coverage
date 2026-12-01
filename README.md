@@ -165,7 +165,7 @@ Without an org, only common standard objects get required fields.
 
 Anything the command can't work out becomes a TODO, so expect some tests to fail until those are filled in. The command says how many TODOs each class has, and `--json` lists them, so a script or the [AI coding agent skill](#ai-coding-agent-skill) can work through them. Existing classes aren't overwritten unless you pass `--force`.
 
-Apex tests can't run a screen Flow, so for one, `scaffold` writes a manual test plan instead: `flow-test-plans/<Flow>.md` (or `--test-plan-dir`), with one checklist per path through its screens, decision outcomes, and fault paths. Name screen Flows with `--flow`, since `--uncovered` only includes Flows that count toward the requirement.
+Apex tests can't run a screen Flow, so for one, `scaffold` writes a manual test plan instead: `flow-test-plans/<Flow>.md` (or `--test-plan-dir`), with one checklist per path through its screens, decision outcomes, and fault paths. `--uncovered` only includes Flows that count toward the requirement, so name screen Flows with `--flow`, or pass `--screen-flows` for a plan for every active screen Flow in the project. It reads the project's Flow files, so it needs no org, and it keeps plans that already exist unless you add `--force`.
 
 For everything `scaffold` handles, see [How `sf flowcov scaffold` builds tests](https://github.com/mcarvin8/sf-flow-coverage/blob/main/docs/scaffold.md).
 
@@ -450,8 +450,8 @@ Generate starter Apex tests for Flows.
 
 ```
 USAGE
-  $ sf flowcov scaffold [--json] [--flags-dir <value>] [-f <value>...] [--uncovered] [-o <value>] [--api-version
-    <value>] [-d <value>] [-r <value>] [--test-plan-dir <value>] [--force] [--dry-run]
+  $ sf flowcov scaffold [--json] [--flags-dir <value>] [-f <value>...] [--uncovered] [--screen-flows] [-o <value>]
+    [--api-version <value>] [-d <value>] [-r <value>] [--test-plan-dir <value>] [--force] [--dry-run]
 
 FLAGS
   -d, --project-dir=<value>    [default: .] Salesforce DX project to read Flow metadata from.
@@ -463,6 +463,7 @@ FLAGS
       --api-version=<value>    Override the api version used for api requests made by this command
       --dry-run                Show what would be generated without writing files.
       --force                  Overwrite test classes and test plans that already exist.
+      --screen-flows           Write a manual test plan for every active screen Flow in the project.
       --test-plan-dir=<value>  Directory to write manual test plans for screen Flows to. Defaults to flow-test-plans in
                                --project-dir.
       --uncovered              Generate tests for every active Flow in the target org that no Apex test runs.
@@ -506,7 +507,8 @@ DESCRIPTION
   `<Flow>.md` in --test-plan-dir, with one section per path through the Flow's screens, decision outcomes (with their
   conditions), wait events, and fault paths, for a tester to click through. Each loop's items are followed once, and a
   Flow with more than 25 paths lists the first 25 and says how many more there are. --uncovered doesn't include screen
-  Flows, since they don't count toward the requirement; name them with --flow.
+  Flows, since they don't count toward the requirement. Name them with --flow, or use --screen-flows for a plan for
+  every active screen Flow in the project.
 
 EXAMPLES
   Generate a test for one Flow:
@@ -521,9 +523,25 @@ EXAMPLES
 
     $ sf flowcov scaffold --flow Case_Intake_Screen
 
+  Write a manual test plan for every active screen Flow in the project:
+
+    $ sf flowcov scaffold --screen-flows
+
+  Generate tests for uncovered Flows and test plans for all screen Flows:
+
+    $ sf flowcov scaffold --uncovered --screen-flows --target-org prod
+
   Preview without writing files:
 
     $ sf flowcov scaffold --flow Account_After_Save --dry-run
+
+FLAG DESCRIPTIONS
+  --screen-flows  Write a manual test plan for every active screen Flow in the project.
+
+    Finds the screen Flows in the project's Flow metadata files whose status is Active, so it needs no org. Drafts and
+    inactive versions are left out. Combine it with --uncovered to generate Apex tests and test plans in one run, or
+    with --flow to add other Flows. A plan that already exists is kept, since a tester may have checked items off,
+    unless you pass --force.
 ```
 
 _See code: [src/commands/flowcov/scaffold.ts](https://github.com/mcarvin8/sf-flow-coverage/blob/main/src/commands/flowcov/scaffold.ts)_

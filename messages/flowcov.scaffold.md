@@ -12,7 +12,7 @@ For record-triggered Flows, the command follows the Flow's elements for the reco
 
 Only Apex tests count toward deploying Flows as active, so this command generates Apex, not Flow Builder tests.
 
-Apex tests can't run a screen Flow. For one, the command writes a manual test plan instead: a Markdown checklist, `<Flow>.md` in --test-plan-dir, with one section per path through the Flow's screens, decision outcomes (with their conditions), wait events, and fault paths, for a tester to click through. Each loop's items are followed once, and a Flow with more than 25 paths lists the first 25 and says how many more there are. --uncovered doesn't include screen Flows, since they don't count toward the requirement; name them with --flow.
+Apex tests can't run a screen Flow. For one, the command writes a manual test plan instead: a Markdown checklist, `<Flow>.md` in --test-plan-dir, with one section per path through the Flow's screens, decision outcomes (with their conditions), wait events, and fault paths, for a tester to click through. Each loop's items are followed once, and a Flow with more than 25 paths lists the first 25 and says how many more there are. --uncovered doesn't include screen Flows, since they don't count toward the requirement. Name them with --flow, or use --screen-flows for a plan for every active screen Flow in the project.
 
 # examples
 
@@ -27,6 +27,14 @@ Apex tests can't run a screen Flow. For one, the command writes a manual test pl
 - Write a manual test plan for a screen Flow:
 
   <%= config.bin %> <%= command.id %> --flow Case_Intake_Screen
+
+- Write a manual test plan for every active screen Flow in the project:
+
+  <%= config.bin %> <%= command.id %> --screen-flows
+
+- Generate tests for uncovered Flows and test plans for all screen Flows:
+
+  <%= config.bin %> <%= command.id %> --uncovered --screen-flows --target-org prod
 
 - Preview without writing files:
 
@@ -43,6 +51,14 @@ Flow API name to generate a test for.
 # flags.uncovered.summary
 
 Generate tests for every active Flow in the target org that no Apex test runs.
+
+# flags.screen-flows.summary
+
+Write a manual test plan for every active screen Flow in the project.
+
+# flags.screen-flows.description
+
+Finds the screen Flows in the project's Flow metadata files whose status is Active, so it needs no org. Drafts and inactive versions are left out. Combine it with --uncovered to generate Apex tests and test plans in one run, or with --flow to add other Flows. A plan that already exists is kept, since a tester may have checked items off, unless you pass --force.
 
 # flags.project-dir.summary
 
@@ -66,7 +82,7 @@ Show what would be generated without writing files.
 
 # error.noInput
 
-Provide --flow or --uncovered.
+Provide --flow, --uncovered, or --screen-flows.
 
 # error.uncoveredNeedsOrg
 

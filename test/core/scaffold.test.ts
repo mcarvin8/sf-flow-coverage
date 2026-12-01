@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { findFlowFiles, readProjectConfig } from '../../src/core/projectFiles.js';
-import { DEFAULT_APEX_API_VERSION, scaffoldTests } from '../../src/core/scaffold.js';
+import { DEFAULT_APEX_API_VERSION, findActiveScreenFlows, scaffoldTests } from '../../src/core/scaffold.js';
 import { FIXTURE_FLOWS, FIXTURE_PROJECT } from '../helpers.js';
 
 // Scaffolding the fixture project reads every Flow file and can take more than Vitest's default 5s
@@ -322,5 +322,27 @@ describe('projectFiles', () => {
 
     rmSync(join(dir, 'sfdx-project.json'));
     expect(await readProjectConfig(dir)).toEqual({});
+  });
+});
+
+describe('findActiveScreenFlows', () => {
+  it('lists active screen Flows from the project files, leaving out drafts, other types, and unreadable files', async () => {
+    expect(await findActiveScreenFlows(FIXTURE_PROJECT)).toEqual(['Intake_Screen']);
+
+    const project = mkdtempSync(join(tmpdir(), 'sf-flow-coverage-screens-'));
+    try {
+      const flows = join(project, 'force-app', 'main', 'default', 'flows');
+      mkdirSync(flows, { recursive: true });
+      const flow = (processType: string, status: string) =>
+        `<?xml version="1.0" encoding="UTF-8"?><Flow xmlns="http://soap.sforce.com/2006/04/metadata"><processType>${processType}</processType><status>${status}</status></Flow>`;
+      writeFileSync(join(flows, 'Zeta_Screen.flow-meta.xml'), flow('Flow', 'Active'));
+      writeFileSync(join(flows, 'Alpha_Screen.flow-meta.xml'), flow('Flow', 'Active'));
+      writeFileSync(join(flows, 'Draft_Screen.flow-meta.xml'), flow('Flow', 'Draft'));
+      writeFileSync(join(flows, 'Autolaunched.flow-meta.xml'), flow('AutoLaunchedFlow', 'Active'));
+      writeFileSync(join(flows, 'Not_A_Flow.flow-meta.xml'), '<Other/>');
+      expect(await findActiveScreenFlows(project)).toEqual(['Alpha_Screen', 'Zeta_Screen']);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
   });
 });
