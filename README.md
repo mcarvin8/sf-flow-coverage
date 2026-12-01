@@ -136,7 +136,7 @@ sf flowcov gate --target-org ci-sandbox --from origin/main --output-format markd
 
 The exit code is the same as with the default output, and `--json` takes precedence over both.
 
-The gate's Markdown report also draws each changed Flow that tests run only in part as a Mermaid diagram, in a collapsed section under the results. Each element is marked ✅ when an Apex test runs it and ❌ when none does, so a reviewer can see which decision outcome or fault path still needs a test. GitHub renders the diagrams in pull request comments and job summaries. `--diagram all` draws every Flow the gate checks, and `--diagram off` none. Flows with more than 60 elements aren't drawn; the report lists their uncovered elements instead. The diagrams are also in the `diagram` field of the `--json` output.
+The gate's Markdown report also draws each changed Flow that tests run only in part as a Mermaid diagram, in a collapsed section under the results. Each element is marked ✅ when an Apex test runs it and ❌ when none does, so a reviewer can see which decision outcome or fault path still needs a test. GitHub renders the diagrams in pull request comments and job summaries. `--diagram all` draws every Flow the gate checks, and `--diagram off` none. Flows with more than 60 elements aren't drawn; the report lists their uncovered elements instead. The diagrams are also in the `diagram` field of the `--json` output. With `--diagram-dir <dir>`, each diagram is also written to `<dir>/<Flow>.md`, and the report says where they are instead of drawing them, which keeps a pull request comment short. Upload the directory as a CI artifact, or post each file as a comment of its own.
 
 ## Test scaffolding
 
@@ -217,8 +217,8 @@ Require Apex test coverage for every Flow a pull request changes.
 USAGE
   $ sf flowcov gate -o <value> [--json] [--flags-dir <value>] [--api-version <value>] [--from <value> | --flow
     <value>...] [--to <value>] [-d <value>] [--min-element-coverage <value>] [--content-check warn|fail|off]
-    [--screen-flow-check warn|fail|off] [--diagram uncovered|all|off] [--exclude <value>...] [--output-format
-    human|markdown]
+    [--screen-flow-check warn|fail|off] [--diagram uncovered|all|off] [--diagram-dir <value>] [--exclude <value>...]
+    [--output-format human|markdown]
 
 FLAGS
   -d, --project-dir=<value>           [default: .] Git repository to read changed Flows from.
@@ -231,6 +231,7 @@ FLAGS
       --diagram=<option>              [default: uncovered] Which checked Flows to draw as coverage diagrams in the
                                       Markdown and JSON output.
                                       <options: uncovered|all|off>
+      --diagram-dir=<value>           Directory to write each coverage diagram to, one Markdown file per Flow.
       --exclude=<value>...            Flow API name or file path pattern for a Flow the gate skips.
       --flow=<value>...               Flow API name to check. Use instead of --from to skip git.
       --from=<value>                  Git ref the pull request merges into (the gate compares from the merge base of
@@ -305,6 +306,10 @@ EXAMPLES
 
     $ sf flowcov gate --target-org ci-sandbox --from origin/main --output-format markdown --diagram all
 
+  Write each coverage diagram to its own file instead of the Markdown report:
+
+    $ sf flowcov gate --target-org ci-sandbox --from origin/main --diagram-dir coverage/diagrams
+
   Check named Flows without git:
 
     $ sf flowcov gate --target-org ci-sandbox --flow Account_After_Save --flow Close_Cases
@@ -323,6 +328,14 @@ FLAG DESCRIPTIONS
     Markdown report and in the `diagram` field of the --json output. Flows with more than 60 elements aren't drawn; the
     report lists their uncovered elements instead. The human output doesn't show diagrams. Drawing reuses the Flow
     content the gate already reads, so it adds no Tooling API queries for Flows tests run only in part.
+
+  --diagram-dir=<value>  Directory to write each coverage diagram to, one Markdown file per Flow.
+
+    Writes each diagram --diagram draws to `<Flow>.md` in this directory, with the Flow's element coverage, and adds its
+    path to the `diagramPath` field of the --json output. The Markdown report then says where the diagrams are instead
+    of drawing them, which keeps it short enough for a pull request comment. Upload the directory as a CI artifact, or
+    post each file as a comment of its own. Works with every --output-format. Files are overwritten; other files in the
+    directory are left alone.
 
   --exclude=<value>...  Flow API name or file path pattern for a Flow the gate skips.
 

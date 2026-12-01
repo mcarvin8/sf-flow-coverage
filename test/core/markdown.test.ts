@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { gateMarkdown, readinessMarkdown } from '../../src/core/markdown.js';
+import { flowDiagramMarkdown, gateMarkdown, readinessMarkdown } from '../../src/core/markdown.js';
 import { ELEMENT_COVERAGE_NOTE } from '../../src/core/readiness.js';
 import type { GateResult, ReadinessResult } from '../../src/core/types.js';
 
@@ -284,5 +284,59 @@ Not drawn.
     expect(gateMarkdown(gate({ passed: true, flows: [] }))).toBe(
       '## Flow coverage gate\n\nNo Flows changed. Nothing to check.\n',
     );
+  });
+});
+
+describe('coverage diagrams in their own files', () => {
+  const gate: GateResult = {
+    passed: true,
+    minElementCoverage: 0,
+    warnings: [],
+    flows: [
+      { flowName: 'Drawn', status: 'pass', reason: 'Covered.', tests: [], diagram: 'flowchart TD' },
+      { flowName: 'Huge', status: 'pass', reason: 'Covered.', tests: [], diagramNote: 'Not drawn.' },
+      { flowName: 'Plain', status: 'pass', reason: 'Covered.', tests: [] },
+    ],
+  };
+
+  it('names the directory in the report instead of drawing the diagrams', () => {
+    const markdown = gateMarkdown(gate, { diagramDir: 'coverage/diagrams' });
+    expect(markdown).toContain(
+      '### Coverage diagrams\n\nCoverage diagrams for 2 Flow(s) are in `coverage/diagrams`, one file per Flow: `Drawn`, `Huge`.\n',
+    );
+    expect(markdown).not.toContain('```mermaid');
+    expect(gateMarkdown(gate)).toContain('```mermaid');
+  });
+
+  it('writes one Flow as a document of its own, with its coverage when known', () => {
+    expect(
+      flowDiagramMarkdown({
+        flowName: 'Drawn',
+        status: 'pass',
+        reason: '',
+        tests: [],
+        elementCoveragePercent: 66.7,
+        diagram: 'flowchart TD',
+      }),
+    ).toBe(`# Coverage diagram: \`Drawn\`
+
+66.7% of elements run by Apex tests.
+
+✅ marks elements an Apex test runs and ❌ elements no test runs. Dotted arrows are fault paths.
+
+\`\`\`mermaid
+flowchart TD
+\`\`\`
+`);
+    const huge = flowDiagramMarkdown({
+      flowName: 'Huge',
+      status: 'pass',
+      reason: '',
+      tests: [],
+      diagramNote: 'Not drawn: 70 elements.',
+      uncoveredElements: [{ name: 'X', type: 'decision' }],
+    });
+    expect(huge).not.toContain('by Apex tests.');
+    expect(huge).toContain('Not drawn: 70 elements.\n\nNot run by any test: X (decision).\n');
   });
 });

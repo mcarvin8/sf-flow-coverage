@@ -40,6 +40,10 @@ Exits with code 1 when any Flow fails.
 
   <%= config.bin %> <%= command.id %> --target-org ci-sandbox --from origin/main --output-format markdown --diagram all
 
+- Write each coverage diagram to its own file instead of the Markdown report:
+
+  <%= config.bin %> <%= command.id %> --target-org ci-sandbox --from origin/main --diagram-dir coverage/diagrams
+
 - Check named Flows without git:
 
   <%= config.bin %> <%= command.id %> --target-org ci-sandbox --flow Account_After_Save --flow Close_Cases
@@ -100,6 +104,18 @@ Which checked Flows to draw as coverage diagrams in the Markdown and JSON output
 # flags.diagram.description
 
 "uncovered" draws the Flows some Apex test runs but not every element of, "all" draws every Flow the gate checks against the org's coverage, and "off" draws none. Each diagram is a Mermaid flowchart of the org's version of the Flow, with each element marked ✅ (run by a test) or ❌ (not run by any test), in a collapsed section of the Markdown report and in the `diagram` field of the --json output. Flows with more than 60 elements aren't drawn; the report lists their uncovered elements instead. The human output doesn't show diagrams. Drawing reuses the Flow content the gate already reads, so it adds no Tooling API queries for Flows tests run only in part.
+
+# flags.diagram-dir.summary
+
+Directory to write each coverage diagram to, one Markdown file per Flow.
+
+# flags.diagram-dir.description
+
+Writes each diagram --diagram draws to `<Flow>.md` in this directory, with the Flow's element coverage, and adds its path to the `diagramPath` field of the --json output. The Markdown report then says where the diagrams are instead of drawing them, which keeps it short enough for a pull request comment. Upload the directory as a CI artifact, or post each file as a comment of its own. Works with every --output-format. Files are overwritten; other files in the directory are left alone.
+
+# warning.diagramDirWithDiagramOff
+
+--diagram-dir has no effect with --diagram off, so no diagram files are written.
 
 # error.noInput
 

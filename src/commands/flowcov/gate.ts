@@ -1,6 +1,7 @@
 import { Messages, SfError } from '@salesforce/core';
 import { Flags, SfCommand } from '@salesforce/sf-plugins-core';
 
+import { writeDiagramFiles } from '../../core/diagramFiles.js';
 import { readIgnoreFile } from '../../core/exclusions.js';
 import { collectChangedFlows, evaluateGate, type GateCandidate, screenFlowReviewNote } from '../../core/gate.js';
 import { gateMarkdown, OUTPUT_FORMATS } from '../../core/markdown.js';
@@ -62,6 +63,10 @@ export default class FlowcovGate extends SfCommand<GateResult> {
       options: ['uncovered', 'all', 'off'] as const,
       default: 'uncovered',
     })(),
+    'diagram-dir': Flags.directory({
+      summary: messages.getMessage('flags.diagram-dir.summary'),
+      description: messages.getMessage('flags.diagram-dir.description'),
+    }),
     exclude: Flags.string({
       summary: messages.getMessage('flags.exclude.summary'),
       description: messages.getMessage('flags.exclude.description'),
@@ -88,6 +93,8 @@ export default class FlowcovGate extends SfCommand<GateResult> {
     }
 
     const markdown = flags['output-format'] === 'markdown';
+    const diagramDir = flags['diagram-dir'];
+    if (diagramDir && flags.diagram === 'off') this.warn(messages.getMessage('warning.diagramDirWithDiagramOff'));
     if (candidates.length === 0) {
       const empty = { passed: true, minElementCoverage: flags['min-element-coverage'], flows: [], warnings: [] };
       this.log(markdown ? gateMarkdown(empty) : 'No Flows changed. Nothing to check.');
@@ -110,11 +117,13 @@ export default class FlowcovGate extends SfCommand<GateResult> {
     });
 
     if (!result.passed) process.exitCode = 1;
+    const written = diagramDir ? await writeDiagramFiles(result, diagramDir) : 0;
     if (markdown) {
-      this.log(gateMarkdown(result));
+      this.log(gateMarkdown(result, written > 0 ? { diagramDir } : {}));
       return result;
     }
     this.logResult(result);
+    if (written > 0) this.log(`Wrote ${written} coverage diagram(s) to ${diagramDir}.`);
     return result;
   }
 
