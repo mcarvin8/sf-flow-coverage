@@ -70,7 +70,7 @@ npm run test:nuts:org
 
 `sf org display --verbose` no longer shows the auth URL, so testkit's `TESTKIT_HUB_USERNAME` shortcut doesn't work. A Developer Edition Dev Hub allows only a few active scratch orgs, so free one if the run fails with `LIMIT_EXCEEDED`.
 
-In CI, the **Org NUTs** workflow runs them weekly, by hand, and on pull requests labeled `org-nuts`. Add the label when a change touches how the commands read the org, such as the Tooling API queries or the coverage calculation.
+In CI, the **Org NUTs** workflow runs them weekly, by hand, and on pull requests labeled `org-nuts`. Add the label when a change touches how the commands read the org, such as the Tooling API queries or the coverage calculation, or how coverage diagrams are drawn: each run adds the gate's Markdown report for the fixture's three Flows, diagrams included, to its job summary, so you can check them as GitHub renders them.
 
 ## Changing a command
 
