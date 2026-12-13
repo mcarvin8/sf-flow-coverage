@@ -24,6 +24,13 @@ describe('flowcov history NUTs', () => {
     expect(result?.diffs.map((d) => d.events.length)).toEqual([3, 2, 1, 2, 3]);
   });
 
+  it('exits with code 1 when the latest change matches --fail-on', () => {
+    const result = execCmd<HistoryResult>(`flowcov history --ledger-dir ${ledger} --fail-on coverage-lost --json`, {
+      ensureExitCode: 1,
+    }).jsonOutput?.result;
+    expect(result?.alerts.map((a) => a.alert)).toEqual(['coverage-lost']);
+  });
+
   it('prints the history as Markdown', () => {
     const output = execCmd(`flowcov history --ledger-dir ${ledger} --output-format markdown`, { ensureExitCode: 0 })
       .shellOutput.stdout;

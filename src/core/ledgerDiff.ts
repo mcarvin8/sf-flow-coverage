@@ -11,7 +11,13 @@ export type LedgerEvent =
   /** The org-wide coverage of counted Flows went up or down. */
   | { kind: 'coverage-percent-changed'; from: number; to: number }
   /** A Flow has an active version now and didn't before. */
-  | ({ kind: 'flow-activated'; flowName: string; versionNumber?: number } & SavedBy)
+  | ({
+      kind: 'flow-activated';
+      flowName: string;
+      versionNumber?: number;
+      /** True when the Flow counts toward deploy-as-active and no Apex test runs it. */
+      untested?: true;
+    } & SavedBy)
   /** A Flow had an active version before and has none now. */
   | { kind: 'flow-deactivated'; flowName: string; versionNumber?: number }
   /** A different version of the Flow is active. */
@@ -130,7 +136,13 @@ export function diffSnapshots(previous: LedgerSnapshot, current: LedgerSnapshot)
     const now = after.get(name);
     if (old && now) events.push(...flowEvents(old, now));
     else if (now)
-      events.push({ kind: 'flow-activated', flowName: name, versionNumber: now.versionNumber, ...savedBy(now) });
+      events.push({
+        kind: 'flow-activated',
+        flowName: name,
+        versionNumber: now.versionNumber,
+        ...(now.counted && now.covered === false ? { untested: true as const } : {}),
+        ...savedBy(now),
+      });
     else if (old) events.push({ kind: 'flow-deactivated', flowName: name, versionNumber: old.versionNumber });
   }
   return {

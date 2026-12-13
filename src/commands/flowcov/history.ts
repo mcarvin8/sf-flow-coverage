@@ -1,7 +1,8 @@
 import { Messages, SfError } from '@salesforce/core';
 import { Flags, SfCommand } from '@salesforce/sf-plugins-core';
 
-import { historyLines, historyMarkdown } from '../../core/history.js';
+import { ALERT_KINDS, type Alert, matchAlerts } from '../../core/alerts.js';
+import { describeAlert, historyLines, historyMarkdown } from '../../core/history.js';
 import { ledgerOrgIds, readSnapshots } from '../../core/ledger.js';
 import { diffLedger, type LedgerDiff } from '../../core/ledgerDiff.js';
 import { OUTPUT_FORMATS } from '../../core/markdown.js';
@@ -15,6 +16,8 @@ export type HistoryResult = {
   snapshots: number;
   /** What changed between each pair of consecutive snapshots, oldest first. */
   diffs: LedgerDiff[];
+  /** Events in the latest change that matched --fail-on. */
+  alerts: Alert[];
 };
 
 export default class FlowcovHistory extends SfCommand<HistoryResult> {
@@ -32,6 +35,12 @@ export default class FlowcovHistory extends SfCommand<HistoryResult> {
     'org-id': Flags.string({
       summary: messages.getMessage('flags.org-id.summary'),
     }),
+    'fail-on': Flags.option({
+      summary: messages.getMessage('flags.fail-on.summary'),
+      description: messages.getMessage('flags.fail-on.description'),
+      options: ALERT_KINDS,
+      multiple: true,
+    })(),
     'output-format': Flags.option({
       summary: messages.getMessage('flags.output-format.summary'),
       options: OUTPUT_FORMATS,
@@ -51,16 +60,20 @@ export default class FlowcovHistory extends SfCommand<HistoryResult> {
     });
     if (snapshots.length < 2) {
       this.log(messages.getMessage('info.tooFewSnapshots', [snapshots.length, orgId]));
-      return { orgId, snapshots: snapshots.length, diffs: [] };
+      return { orgId, snapshots: snapshots.length, diffs: [], alerts: [] };
     }
 
     const diffs = diffLedger(snapshots);
-    const output =
-      flags['output-format'] === 'markdown'
-        ? historyMarkdown(snapshots, diffs).trimEnd()
-        : historyLines(snapshots, diffs).join('\n');
-    this.log(output);
-    return { orgId, snapshots: snapshots.length, diffs };
+    // Only the latest change can alert, so an old event doesn't fail every run after it.
+    const alerts = flags['fail-on'] ? matchAlerts(diffs[diffs.length - 1], flags['fail-on']) : [];
+    if (alerts.length > 0) process.exitCode = 1;
+    if (flags['output-format'] === 'markdown') {
+      this.log(historyMarkdown(snapshots, diffs, alerts).trimEnd());
+    } else {
+      this.log(historyLines(snapshots, diffs).join('\n'));
+      for (const alert of alerts) this.warn(describeAlert(alert));
+    }
+    return { orgId, snapshots: snapshots.length, diffs, alerts };
   }
 
   /** The ledger's org when it holds exactly one; otherwise asks for --org-id. */

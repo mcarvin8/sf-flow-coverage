@@ -66,4 +66,4 @@ const hash = fingerprintHashFromXml(await readFile('force-app/main/default/flows
 
 ## Collecting history
 
-A ledger is only as useful as its history. Take snapshots on a schedule and after each deploy, and commit them: [docs/ci/github-actions-snapshot.yml](ci/github-actions-snapshot.yml) is a GitHub Actions workflow to copy that does both for each org, and adds the org's history to the job summary.
+A ledger is only as useful as its history. Take snapshots on a schedule and after each deploy, and commit them: [docs/ci/github-actions-snapshot.yml](ci/github-actions-snapshot.yml) is a GitHub Actions workflow to copy that does both for each org, adds the org's history to the job summary, and, after committing, alerts on lost coverage, untested activations, and drift (`history --fail-on`, `drift --fail-on-drift`), optionally posting to Slack.

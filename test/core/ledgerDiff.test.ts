@@ -131,6 +131,20 @@ describe('diffSnapshots', () => {
     ]);
   });
 
+  it('marks a newly active counted Flow with no test as untested, but not a screen Flow', () => {
+    const diff = diffSnapshots(
+      snapshot([]),
+      snapshot([
+        flow('Untested', { covered: false }),
+        flow('Screen', { processType: 'Flow', counted: false, covered: undefined }),
+      ]),
+    );
+    expect(diff.events).toEqual([
+      { kind: 'flow-activated', flowName: 'Screen', versionNumber: 1 },
+      { kind: 'flow-activated', flowName: 'Untested', versionNumber: 1, untested: true },
+    ]);
+  });
+
   it('says whether a new version changed content, and treats 15- and 18-character IDs as the same version', () => {
     const before = flow('Alpha', { flowVersionId: '301000000000AlpAAA', fingerprintHash: 'same' });
     const reactivated = flow('Alpha', { flowVersionId: '301000000000Alp', fingerprintHash: 'same' });

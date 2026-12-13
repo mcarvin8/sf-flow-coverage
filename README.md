@@ -229,6 +229,8 @@ sf flowcov history                                              # the ledger's o
 sf flowcov history --org-id 00D5g000000AbCdEAK --output-format markdown >> "$GITHUB_STEP_SUMMARY"
 ```
 
+`--fail-on` turns the history into an alert: `history --fail-on coverage-lost --fail-on untested-activation` exits with code 1 when the latest change, between the two newest snapshots, lost a Flow's coverage or activated a Flow no test runs. The other alerts are `coverage-dropped` (org-wide coverage went down), `version-changed`, `flow-activated`, and `flow-deactivated`. Only the latest change can alert, so run it right after taking a snapshot.
+
 `sf flowcov drift` checks whether an org runs what's in source: it compares the org's latest snapshot with the project's Flow files and lists each Flow that differs (such as a change made in the org, or a hotfix that was never committed), is active with no source file, or is `Active` in source but not active in the org. With `--compare-org-id`, it compares two orgs' latest snapshots instead, such as UAT with production. `--fail-on-drift` exits with code 1, for CI:
 
 ```bash
@@ -236,7 +238,7 @@ sf flowcov drift --fail-on-drift                                  # the ledger's
 sf flowcov drift --org-id 00D5g000000AbCdEAK --compare-org-id 00D7x000000XyZwEAA
 ```
 
-To collect history, take a snapshot on a schedule and after each deploy, and commit it: [docs/ci/github-actions-snapshot.yml](docs/ci/github-actions-snapshot.yml) is a GitHub Actions workflow to copy that does both for each org. The file format is a published contract, so other tools can read and write the ledger too: see [docs/ledger.md](docs/ledger.md) and the [JSON Schema](schemas/flow-ledger-snapshot.v1.json).
+To collect history, take a snapshot on a schedule and after each deploy, and commit it: [docs/ci/github-actions-snapshot.yml](docs/ci/github-actions-snapshot.yml) is a GitHub Actions workflow to copy that does both for each org, then fails the job, and posts to Slack if you add a webhook, when the snapshot lost coverage, lowered it, activated an untested Flow, or found drift from the checked-out source. The file format is a published contract, so other tools can read and write the ledger too: see [docs/ledger.md](docs/ledger.md) and the [JSON Schema](schemas/flow-ledger-snapshot.v1.json).
 
 ## CLI Command Reference
 
@@ -467,10 +469,15 @@ Show what changed in an org's Flows and their coverage, from the snapshots in a 
 
 ```
 USAGE
-  $ sf flowcov history [--json] [--flags-dir <value>] [-l <value>] [--org-id <value>] [--output-format human|markdown]
+  $ sf flowcov history [--json] [--flags-dir <value>] [-l <value>] [--org-id <value>] [--fail-on
+    coverage-lost|coverage-dropped|untested-activation|version-changed|flow-activated|flow-deactivated...]
+    [--output-format human|markdown]
 
 FLAGS
   -l, --ledger-dir=<value>      [default: flow-ledger] Ledger folder that `sf flowcov snapshot` writes to.
+      --fail-on=<option>...     Exit with code 1 when the latest change matches this alert.
+                                <options: coverage-lost|coverage-dropped|untested-activation|version-changed|flow-activa
+                                ted|flow-deactivated>
       --org-id=<value>          ID of the org to show, the name of its folder in the ledger. Needed when the ledger
                                 holds more than one org.
       --output-format=<option>  [default: human] Format of the history printed to standard output.
@@ -501,9 +508,26 @@ EXAMPLES
 
     $ sf flowcov history --ledger-dir ledger --org-id 00D5g000000AbCdEAK
 
+  Fail a CI job when the latest snapshot lost coverage or activated an untested Flow:
+
+    $ sf flowcov history --fail-on coverage-lost --fail-on untested-activation
+
   Add the history to a GitHub Actions job summary:
 
     $ sf flowcov history --output-format markdown >> "$GITHUB_STEP_SUMMARY"
+
+FLAG DESCRIPTIONS
+  --fail-on=coverage-lost|coverage-dropped|untested-activation|version-changed|flow-activated|flow-deactivated...
+
+    Exit with code 1 when the latest change matches this alert.
+
+    Checks only the latest change, between the two newest snapshots, so an old event doesn't fail every run after it:
+    run it right after taking a snapshot. "coverage-lost" is a Flow no Apex test runs any more, including one saved as a
+    new version, which Salesforce deletes coverage for. "coverage-dropped" is org-wide coverage going down.
+    "untested-activation" is a Flow that counts toward deploy-as-active becoming active with no Apex test.
+    "version-changed", "flow-activated", and "flow-deactivated" match every change of that kind. Matching events are
+    listed as warnings, at the top of the Markdown report, and in the "alerts" field of the --json output. With fewer
+    than two snapshots, nothing can match.
 ```
 
 _See code: [src/commands/flowcov/history.ts](https://github.com/mcarvin8/sf-flow-coverage/blob/main/src/commands/flowcov/history.ts)_
