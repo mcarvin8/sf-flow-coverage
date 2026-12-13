@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.16.0...v0.17.0) (2026-12-13)
+
+
+### Features
+
+* export takeSnapshot to save a ledger snapshot from code ([#110](https://github.com/mcarvin8/sf-flow-coverage/issues/110)) ([685665a](https://github.com/mcarvin8/sf-flow-coverage/commit/685665ad52b4ed8743976a13e489d03aa8d6443e))
+
 ## [0.16.0](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.15.1...v0.16.0) (2026-12-13)
 
 
