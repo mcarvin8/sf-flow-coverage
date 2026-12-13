@@ -1028,6 +1028,19 @@ for (const method of await source.getTestMethodCoverage(['AccountFlowTest'])) {
 }
 ```
 
+`takeSnapshot` saves a ledger snapshot of the org, as `sf flowcov snapshot` does, and returns it with the file's path:
+
+```typescript
+import { takeSnapshot } from 'sf-flow-coverage';
+
+const { file } = await takeSnapshot({
+  connection: org.getConnection(),
+  org: { orgId: org.getOrgId(), username: org.getUsername() },
+  ledgerDir: 'flow-ledger',
+  projectDir: '.',
+});
+```
+
 `testCoverageDiagram` draws a Flow as one test sees it: a Mermaid flowchart with each element marked ✅ when this test runs it, 🔷 when only other tests do, and ❌ when no test does. Pass the elements the test ran and the elements any test ran:
 
 ```typescript
