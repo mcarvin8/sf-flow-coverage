@@ -40,7 +40,7 @@ Exit with code 1 when the latest change matches this alert.
 
 # flags.fail-on.description
 
-Checks only the latest change, between the two newest snapshots, so an old event doesn't fail every run after it: run it right after taking a snapshot. "coverage-lost" is a Flow no Apex test runs any more, including one saved as a new version, which Salesforce deletes coverage for. "coverage-dropped" is org-wide coverage going down. "untested-activation" is a Flow that counts toward deploy-as-active becoming active with no Apex test. "version-changed", "flow-activated", and "flow-deactivated" match every change of that kind. Matching events are listed as warnings, at the top of the Markdown report, and in the "alerts" field of the --json output. With fewer than two snapshots, nothing can match.
+Checks only the latest change, between the two newest snapshots, so an old event doesn't fail every run after it: run it right after taking a snapshot. "coverage-lost" is a Flow no Apex test runs any more, including one saved as a new version, which Salesforce deletes coverage for. "coverage-dropped" is org-wide coverage going down. "untested-activation" is a Flow that counts toward deploy-as-active becoming active, or getting a new active version, with no Apex test running it. "version-changed", "flow-activated", and "flow-deactivated" match every change of that kind. Matching events are listed as warnings, at the top of the Markdown report, and in the "alerts" field of the --json output. With fewer than two snapshots, nothing can match.
 
 # flags.output-format.summary
 

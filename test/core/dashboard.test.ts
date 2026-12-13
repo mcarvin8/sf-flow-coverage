@@ -31,7 +31,9 @@ describe('dashboardHtml on a real ledger', () => {
     expect(page).toMatch(/<path class="line" d="M[\d.]+,[\d.]+ H[\d.]+ V[\d.]+/);
     expect(page).toContain('75% to deploy as active');
     expect(page).toContain('>2026-12-13 01:03</text>');
-    expect(page).toContain('aria-label="Org-wide Flow coverage over 6 snapshots, now 66.7%"');
+    expect(page).toContain(
+      'aria-label="Org-wide Flow coverage, as Salesforce calculates it, over 6 snapshots, now 66.7%"',
+    );
     // Every chart value is also in a table.
     expect(page).toContain('<td>2026-12-13 01:05:00 UTC</td><td>manual</td><td class="num">66.7%</td>');
     expect(page).toContain('Flowcov_Contact_Full lost its coverage');
@@ -101,13 +103,13 @@ describe('dashboardHtml', () => {
           snapshots: [
             snapshot({
               org: { orgId: '00DBBB', isSandbox: false },
-              summary: { countedFlows: 1, coveredFlows: 0, coveragePercent: 80, screenFlows: 0 },
+              summary: { countedFlows: 5, coveredFlows: 4, coveragePercent: 80, screenFlows: 0 },
             }),
             snapshot({
               takenAt: '2026-12-05T05:00:00.000Z',
               org: { orgId: '00DBBB', isSandbox: false },
               git: { commit: 'f'.repeat(40) },
-              summary: { countedFlows: 1, coveredFlows: 0, coveragePercent: 80, screenFlows: 0 },
+              summary: { countedFlows: 5, coveredFlows: 4, coveragePercent: 80, screenFlows: 0 },
             }),
           ],
           diffs: [],
@@ -165,6 +167,30 @@ describe('dashboardHtml', () => {
       OPTIONS,
     );
     expect(rising).toContain('<span class="up">▲ 50 points</span>');
+
+    const inactive = dashboardHtml(
+      [
+        {
+          snapshots: [
+            snapshot({
+              summary: {
+                countedFlows: 2,
+                coveredFlows: 1,
+                coveragePercent: 50,
+                coveredInactiveVersions: 2,
+                screenFlows: 0,
+              },
+            }),
+          ],
+          diffs: [],
+        },
+      ],
+      OPTIONS,
+    );
+    expect(inactive).toContain('<div class="tile-value">75%</div>');
+    expect(inactive).toContain('<div class="tile-value">3 of 4</div>');
+    expect(inactive).toContain('Including 2 latest inactive version(s) with a test, which Salesforce counts');
+    expect(inactive).toContain('At or above 75%');
 
     expect(dashboardHtml([], OPTIONS)).toContain('The ledger has no snapshots yet.');
   });

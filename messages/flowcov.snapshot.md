@@ -8,7 +8,7 @@ Writes one JSON file per run to `<ledger-dir>/<org ID>/<time>.json`, recording w
 
 Snapshots are never overwritten. Commit the ledger folder to git, for example from a CI job after each deploy and on a nightly schedule, and the history shows what Salesforce doesn't keep: coverage over time, coverage lost when a Flow is saved as a new version (Salesforce deletes a version's FlowTestCoverage when it changes), when the active version of a Flow changed, and whether the org runs the same content as source. The content hash is computed the same way from a source `.flow-meta.xml` file, so equal hashes mean the org runs what's in source.
 
-FlowTestCoverage is filled in when Apex tests run in the org with code coverage on (for example, `sf apex run test --test-level RunLocalTests --code-coverage --wait 60`). Plain `sf apex run test` and check-only deploys record none. Reading each Flow's content for its hash takes one Tooling API query per Flow; pass --no-fingerprints to skip it.
+FlowTestCoverage is filled in when Apex tests run in the org with code coverage on (for example, `sf apex run test --test-level RunLocalTests --code-coverage --wait 60`). Plain `sf apex run test` and deployments record none, even deployments that run Apex tests. Reading each Flow's content for its hash takes one Tooling API query per Flow; pass --no-fingerprints to skip it.
 
 # examples
 

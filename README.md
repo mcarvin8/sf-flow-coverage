@@ -98,7 +98,7 @@ For example, an org with 8 active Flows that have a test, 2 active Flows without
 - **Which version a test runs.** Apex tests run a Flow's active version, or its latest version when none is active, so a Flow deployed inactive gets coverage on that inactive version. Saving changes to a Flow version deletes its coverage, so run the tests again after editing a Flow ([FlowTestCoverage](https://developer.salesforce.com/docs/atlas.en-us.api_tooling.meta/api_tooling/tooling_api_objects_flowtestcoverage.htm)).
 - **The threshold.** Production sets the percentage in Setup > Process Automation Settings, next to "Deploy processes and flows as active". `readiness` uses 75% unless you pass `--threshold`, and says so.
 - **Where it comes from.** Salesforce records which Flow versions each Apex test runs in the Tooling API `FlowTestCoverage` object when Apex tests run in the org. `readiness`, `gate`, and `transform` read it, so run your Apex tests before using them.
-- **Run tests with `--code-coverage`.** Without `--code-coverage`, `sf apex run test` skips coverage and Salesforce records no Flow coverage. Check-only deployments (`sf project deploy validate`) don't record it either. When no Flow in the org has any coverage, `readiness`, `gate`, and `transform` warn that this is the likely cause instead of just reporting 0%.
+- **Run tests with `--code-coverage`.** Without `--code-coverage`, `sf apex run test` skips coverage and Salesforce records no Flow coverage. Deployments don't record it either, even ones that run Apex tests (`sf project deploy start --test-level RunSpecifiedTests`), and neither do check-only deployments (`sf project deploy validate`). When no Flow in the org has any coverage, `readiness`, `gate`, and `transform` warn that this is the likely cause instead of just reporting 0%.
 - **Only Apex counts.** Flow Builder tests and Flow Test Mode (Winter '27) don't count toward the requirement, so `scaffold` generates Apex tests, not Flow test metadata. The coverage source is pluggable, so if Salesforce starts counting Test Mode coverage it can be added without changing the commands.
 
 ## Readiness report
@@ -212,7 +212,7 @@ sf flowcov history                                              # the ledger's o
 sf flowcov history --org-id 00D5g000000AbCdEAK --output-format markdown >> "$GITHUB_STEP_SUMMARY"
 ```
 
-`--fail-on` turns the history into an alert: `history --fail-on coverage-lost --fail-on untested-activation` exits with code 1 when the latest change, between the two newest snapshots, lost a Flow's coverage or activated a Flow no test runs. The other alerts are `coverage-dropped` (org-wide coverage went down), `version-changed`, `flow-activated`, and `flow-deactivated`. Only the latest change can alert, so run it right after taking a snapshot.
+`--fail-on` turns the history into an alert: `history --fail-on coverage-lost --fail-on untested-activation` exits with code 1 when the latest change, between the two newest snapshots, lost a Flow's coverage or activated a Flow, or a new version of one, that no test runs. The other alerts are `coverage-dropped` (org-wide coverage went down), `version-changed`, `flow-activated`, and `flow-deactivated`. Only the latest change can alert, so run it right after taking a snapshot.
 
 ### Drift
 
@@ -225,11 +225,13 @@ sf flowcov drift --org-id 00D5g000000AbCdEAK --compare-org-id 00D7x000000XyZwEAA
 
 ### Dashboard
 
-`sf flowcov dashboard` builds a single self-contained HTML page from every org in the ledger: each org's coverage against the deploy-as-active threshold, a chart of coverage over time, recent changes, drift from source, and every active Flow with its coverage and who last saved it. It loads nothing from elsewhere, so it can be published as it is, such as with GitHub Pages, or opened from disk.
+`sf flowcov dashboard` builds a single self-contained HTML page from every org in the ledger: each org's coverage against the deploy-as-active threshold, a chart of coverage over time, recent changes, drift from source, and every active Flow with its coverage and who last saved it. It loads nothing from elsewhere, so it can be opened from disk or kept as a CI build artifact. GitHub Pages sites are public, even from a private repository, unless your GitHub plan offers private Pages: the dashboard names every Flow and who last saved it. Publish it only where everyone who can reach it may see that.
+
+The coverage percentage is the one Salesforce checks for deploy-as-active, the same as `readiness`: it counts the latest inactive versions that have a test.
 
 ### Collecting history in CI
 
-A ledger is only as useful as its history, so take a snapshot on a schedule and after each deploy, and commit it. [docs/ci/github-actions-snapshot.yml](docs/ci/github-actions-snapshot.yml) is a GitHub Actions workflow to copy that does both for each org, adds each org's history to the job summary, fails the job (and posts to Slack if you add a webhook) when a snapshot lost coverage, lowered it, activated an untested Flow, or found drift from the checked-out source, and publishes the dashboard with GitHub Pages.
+A ledger is only as useful as its history, so take a snapshot on a schedule and after each deploy, and commit it. [docs/ci/github-actions-snapshot.yml](docs/ci/github-actions-snapshot.yml) is a GitHub Actions workflow to copy that does both for each org. Deploys don't record Flow coverage, even ones that run Apex tests, so after a deploy it runs the org's local tests with `--code-coverage` before the snapshot; otherwise every Flow the deploy changed would show as having lost coverage. It adds each org's history to the job summary, fails the job (and posts to Slack if you add a webhook) when a snapshot lost coverage, lowered it, activated an untested Flow, or found drift from the checked-out source, and keeps the dashboard as a build artifact. Publishing it with GitHub Pages is opt-in, with the repository variable `FLOWCOV_PUBLISH_DASHBOARD`.
 
 The file format is a published contract, so other tools can read and write the ledger too: see [docs/ledger.md](docs/ledger.md) and the [JSON Schema](schemas/flow-ledger-snapshot.v1.json).
 
@@ -311,15 +313,17 @@ DESCRIPTION
   and the page shows which Flows differ from source. Pass --no-drift to leave that out, for example when the ledger
   holds orgs that aren't deployed from this project.
 
-  The page loads nothing from elsewhere, so it can be published as it is, such as with GitHub Pages from the workflow
-  that takes snapshots, or opened from disk. It reads only the ledger and the project's files, so it needs no org login.
+  The page loads nothing from elsewhere, so it can be opened from disk or kept as a CI build artifact. GitHub Pages
+  sites are public, even from a private repository, unless your GitHub plan offers private Pages: the dashboard names
+  every Flow and who last saved it. Coverage is the percentage Salesforce checks for deploy-as-active, which counts the
+  latest inactive versions that have a test. It reads only the ledger and the project's files, so it needs no org login.
 
 EXAMPLES
   Build the dashboard from ./flow-ledger into ./flow-dashboard:
 
     $ sf flowcov dashboard
 
-  Build it into a folder GitHub Pages publishes, without comparing with source:
+  Build it into ./site, without comparing with source:
 
     $ sf flowcov dashboard --output-dir site --no-drift
 ```
@@ -599,10 +603,10 @@ FLAG DESCRIPTIONS
     Checks only the latest change, between the two newest snapshots, so an old event doesn't fail every run after it:
     run it right after taking a snapshot. "coverage-lost" is a Flow no Apex test runs any more, including one saved as a
     new version, which Salesforce deletes coverage for. "coverage-dropped" is org-wide coverage going down.
-    "untested-activation" is a Flow that counts toward deploy-as-active becoming active with no Apex test.
-    "version-changed", "flow-activated", and "flow-deactivated" match every change of that kind. Matching events are
-    listed as warnings, at the top of the Markdown report, and in the "alerts" field of the --json output. With fewer
-    than two snapshots, nothing can match.
+    "untested-activation" is a Flow that counts toward deploy-as-active becoming active, or getting a new active
+    version, with no Apex test running it. "version-changed", "flow-activated", and "flow-deactivated" match every
+    change of that kind. Matching events are listed as warnings, at the top of the Markdown report, and in the "alerts"
+    field of the --json output. With fewer than two snapshots, nothing can match.
 ```
 
 _See code: [src/commands/flowcov/history.ts](https://github.com/mcarvin8/sf-flow-coverage/blob/main/src/commands/flowcov/history.ts)_
@@ -842,8 +846,9 @@ DESCRIPTION
   source `.flow-meta.xml` file, so equal hashes mean the org runs what's in source.
 
   FlowTestCoverage is filled in when Apex tests run in the org with code coverage on (for example, `sf apex run test
-  --test-level RunLocalTests --code-coverage --wait 60`). Plain `sf apex run test` and check-only deploys record none.
-  Reading each Flow's content for its hash takes one Tooling API query per Flow; pass --no-fingerprints to skip it.
+  --test-level RunLocalTests --code-coverage --wait 60`). Plain `sf apex run test` and deployments record none, even
+  deployments that run Apex tests. Reading each Flow's content for its hash takes one Tooling API query per Flow; pass
+  --no-fingerprints to skip it.
 
 EXAMPLES
   Save a snapshot of the default org to ./flow-ledger:
@@ -899,10 +904,10 @@ DESCRIPTION
   `sonar.inclusions`) for their coverage to be imported.
 
   Coverage is read from FlowTestCoverage, which Salesforce fills in when Apex tests run in the org with coverage on (`sf
-  apex run test --code-coverage`). Without `--code-coverage`, and in check-only deployments, Salesforce records no Flow
-  coverage. When no Flow in the org has any coverage recorded, the command warns that the tests most likely ran without
-  `--code-coverage`. When a Flow file's elements don't match the version the org covered, the command warns that its
-  line coverage may be off.
+  apex run test --code-coverage`). Without `--code-coverage`, and in deployments, even ones that run Apex tests,
+  Salesforce records no Flow coverage. When no Flow in the org has any coverage recorded, the command warns that the
+  tests most likely ran without `--code-coverage`. When a Flow file's elements don't match the version the org covered,
+  the command warns that its line coverage may be off.
 
 EXAMPLES
   Write a SonarQube generic coverage report to the coverage folder:

@@ -5,7 +5,8 @@ import type { LedgerDiff, LedgerEvent } from './ledgerDiff.js';
  * - `coverage-lost`: an Apex test ran a Flow's active version, and none does now (including because
  *   the Flow was saved as a new version, which Salesforce deletes coverage for).
  * - `coverage-dropped`: org-wide Flow coverage went down.
- * - `untested-activation`: a Flow that counts toward deploy-as-active became active with no Apex test.
+ * - `untested-activation`: a version of a Flow that counts toward deploy-as-active became active with
+ *   no Apex test: a newly active Flow, or a new version of one.
  * - `version-changed`, `flow-activated`, `flow-deactivated`: any change of that kind, for teams that
  *   want to hear about every Flow change in an org such as production.
  */
@@ -30,7 +31,7 @@ function matches(alert: AlertKind, event: LedgerEvent): boolean {
     case 'coverage-dropped':
       return event.kind === 'coverage-percent-changed' && event.to < event.from;
     case 'untested-activation':
-      return event.kind === 'flow-activated' && event.untested === true;
+      return (event.kind === 'flow-activated' || event.kind === 'version-changed') && event.untested === true;
     default:
       return event.kind === alert;
   }

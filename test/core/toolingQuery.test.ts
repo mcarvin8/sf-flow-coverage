@@ -87,6 +87,7 @@ describe('package entry point', () => {
       'readSourceFlows',
       'readinessMarkdown',
       'requiredFieldValues',
+      'salesforceCoveragePercent',
       'scaffoldTests',
       'snapshotPath',
       'toolingQuery',

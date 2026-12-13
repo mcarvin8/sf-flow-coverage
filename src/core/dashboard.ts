@@ -1,6 +1,6 @@
 import type { DriftResult } from './drift.js';
 import { describeLedgerEvent, formatSnapshotTime } from './history.js';
-import type { LedgerFlow, LedgerSnapshot } from './ledger.js';
+import { type LedgerFlow, type LedgerSnapshot, salesforceCoveragePercent } from './ledger.js';
 import type { LedgerDiff } from './ledgerDiff.js';
 
 /** One org on the dashboard: its snapshots oldest first, their diffs, and drift against source when compared. */
@@ -25,6 +25,12 @@ const html = (text: string): string =>
 
 const pct = (value: number): string => `${Math.round(value * 10) / 10}%`;
 
+/** Covered of counted Flows as Salesforce counts them: latest inactive versions with a test count on both sides. */
+function coveredOf(snapshot: LedgerSnapshot): string {
+  const inactive = snapshot.summary.coveredInactiveVersions ?? 0;
+  return `${snapshot.summary.coveredFlows + inactive} of ${snapshot.summary.countedFlows + inactive}`;
+}
+
 /** A status shown as an icon and a label, so it never relies on color alone. */
 function status(kind: 'good' | 'critical' | 'neutral', label: string): string {
   const icon = kind === 'good' ? '✓' : kind === 'critical' ? '✕' : '–';
@@ -46,7 +52,7 @@ function coverageChart(org: DashboardOrg, threshold: number, chartId: string): s
   const plotHeight = CHART.height - CHART.top - CHART.bottom;
   const x = (time: number): number => CHART.left + (span === 0 ? plotWidth / 2 : ((time - first) / span) * plotWidth);
   const y = (value: number): number => CHART.top + plotHeight - (value / 100) * plotHeight;
-  const points = snapshots.map((s, i) => ({ x: x(times[i]), y: y(s.summary.coveragePercent) }));
+  const points = snapshots.map((s, i) => ({ x: x(times[i]), y: y(salesforceCoveragePercent(s.summary)) }));
   // A step line: coverage holds at a snapshot's value until the next snapshot changes it.
   const line = points
     .map((p, i) => (i === 0 ? `M${p.x.toFixed(1)},${p.y.toFixed(1)}` : `H${p.x.toFixed(1)} V${p.y.toFixed(1)}`))
@@ -74,13 +80,13 @@ function coverageChart(org: DashboardOrg, threshold: number, chartId: string): s
   const data = snapshots.map((s, i) => ({
     x: points[i].x,
     y: points[i].y,
-    value: pct(s.summary.coveragePercent),
+    value: pct(salesforceCoveragePercent(s.summary)),
     when: formatSnapshotTime(s.takenAt),
     trigger: s.trigger,
     commit: s.git?.commit.slice(0, 7) ?? '',
   }));
   return `<figure class="chart" data-chart="${chartId}">
-<svg viewBox="0 0 ${CHART.width} ${CHART.height}" role="img" aria-label="Org-wide Flow coverage over ${snapshots.length} snapshots, now ${html(data[data.length - 1].value)}">
+<svg viewBox="0 0 ${CHART.width} ${CHART.height}" role="img" aria-label="Org-wide Flow coverage, as Salesforce calculates it, over ${snapshots.length} snapshots, now ${html(data[data.length - 1].value)}">
 ${grid}
 <line class="threshold" x1="${CHART.left}" x2="${CHART.width - CHART.right}" y1="${y(threshold)}" y2="${y(threshold)}"/>
 <text class="threshold-label" x="${CHART.width - CHART.right}" y="${y(threshold) - 6}" text-anchor="end">${threshold}% to deploy as active</text>
@@ -103,7 +109,7 @@ function chartTable(snapshots: LedgerSnapshot[]): string {
     .reverse()
     .map(
       (s) =>
-        `<tr><td>${html(formatSnapshotTime(s.takenAt))}</td><td>${html(s.trigger)}</td><td class="num">${pct(s.summary.coveragePercent)}</td><td class="num">${s.summary.coveredFlows} of ${s.summary.countedFlows}</td><td><code>${html(s.git?.commit.slice(0, 7) ?? '')}</code></td></tr>`,
+        `<tr><td>${html(formatSnapshotTime(s.takenAt))}</td><td>${html(s.trigger)}</td><td class="num">${pct(salesforceCoveragePercent(s.summary))}</td><td class="num">${coveredOf(s)}</td><td><code>${html(s.git?.commit.slice(0, 7) ?? '')}</code></td></tr>`,
     )
     .join('');
   return `<details><summary>Show the data</summary><table><thead><tr><th>Snapshot</th><th>Trigger</th><th class="num">Coverage</th><th class="num">Covered Flows</th><th>Commit</th></tr></thead><tbody>${rows}</tbody></table></details>`;
@@ -117,18 +123,18 @@ function coverageTiles(org: DashboardOrg, threshold: number): string {
   const latest = org.snapshots[org.snapshots.length - 1];
   const previous = org.snapshots[org.snapshots.length - 2];
   const { summary } = latest;
+  const percent = salesforceCoveragePercent(summary);
+  const inactive = summary.coveredInactiveVersions ?? 0;
   let delta = '';
   if (previous) {
-    const change = Math.round((summary.coveragePercent - previous.summary.coveragePercent) * 10) / 10;
+    const change = Math.round((percent - salesforceCoveragePercent(previous.summary)) * 10) / 10;
     delta =
       change === 0
         ? 'No change since the previous snapshot'
         : `<span class="${change > 0 ? 'up' : 'down'}">${change > 0 ? '▲' : '▼'} ${Math.abs(change)} points</span> since the previous snapshot`;
   }
   const ready =
-    summary.coveragePercent >= threshold
-      ? status('good', `At or above ${threshold}%`)
-      : status('critical', `Below ${threshold}%`);
+    percent >= threshold ? status('good', `At or above ${threshold}%`) : status('critical', `Below ${threshold}%`);
   const drift = org.drift
     ? org.drift.drifted
       ? tile(
@@ -144,8 +150,8 @@ function coverageTiles(org: DashboardOrg, threshold: number): string {
       : tile('Drift from source', status('good', 'None'))
     : '';
   return `<div class="tiles">
-${tile('Flow coverage', html(pct(summary.coveragePercent)), `${ready}${delta ? `<br>${delta}` : ''}`)}
-${tile('Covered Flows', `${summary.coveredFlows} of ${summary.countedFlows}`, 'Active Flows that count toward deploy-as-active')}
+${tile('Flow coverage', html(pct(percent)), `${ready}${delta ? `<br>${delta}` : ''}`)}
+${tile('Covered Flows', coveredOf(latest), inactive > 0 ? `Including ${inactive} latest inactive version(s) with a test, which Salesforce counts` : 'Active Flows that count toward deploy-as-active')}
 ${tile('Screen Flows', String(summary.screenFlows), 'Active, need testing by hand')}
 ${tile('Latest snapshot', html(latest.takenAt.slice(0, 10)), `${html(formatSnapshotTime(latest.takenAt).slice(11))}, ${html(latest.trigger)}${latest.git ? `, commit <code>${html(latest.git.commit.slice(0, 7))}</code>` : ''}`)}
 ${drift}
@@ -299,7 +305,7 @@ export function dashboardHtml(orgs: DashboardOrg[], options: DashboardOptions): 
       ? `<nav aria-label="Orgs"><ul>${withSnapshots
           .map((org) => {
             const latest = org.snapshots[org.snapshots.length - 1];
-            return `<li><a href="#org-${html(latest.org.orgId)}"><code>${html(latest.org.orgId)}</code> · ${html(pct(latest.summary.coveragePercent))}</a></li>`;
+            return `<li><a href="#org-${html(latest.org.orgId)}"><code>${html(latest.org.orgId)}</code> · ${html(pct(salesforceCoveragePercent(latest.summary)))}</a></li>`;
           })
           .join('')}</ul></nav>`
       : '';

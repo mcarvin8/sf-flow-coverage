@@ -34,6 +34,7 @@ export {
   ledgerOrgIds,
   readSnapshots,
   SNAPSHOT_TRIGGERS,
+  salesforceCoveragePercent,
   snapshotPath,
   writeSnapshot,
 } from './core/ledger.js';

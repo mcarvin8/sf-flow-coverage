@@ -140,8 +140,25 @@ describe('diffSnapshots', () => {
       ]),
     );
     expect(diff.events).toEqual([
+      { kind: 'coverage-percent-changed', from: 100, to: 0 },
       { kind: 'flow-activated', flowName: 'Screen', versionNumber: 1 },
       { kind: 'flow-activated', flowName: 'Untested', versionNumber: 1, untested: true },
+    ]);
+  });
+
+  it('marks a new version no test runs as untested, and uses the Salesforce percentage', () => {
+    const before = snapshot([flow('Alpha', { covered: false })]);
+    const after = snapshot([flow('Alpha', { flowVersionId: '301000000000NEWAAA', versionNumber: 2, covered: false })], {
+      summary: { countedFlows: 1, coveredFlows: 0, coveragePercent: 0, coveredInactiveVersions: 1, screenFlows: 0 },
+    });
+    expect(
+      diffSnapshots(
+        { ...before, summary: { countedFlows: 1, coveredFlows: 0, coveragePercent: 0, screenFlows: 0 } },
+        after,
+      ).events,
+    ).toEqual([
+      { kind: 'coverage-percent-changed', from: 0, to: 50 },
+      { kind: 'version-changed', flowName: 'Alpha', fromVersion: 1, toVersion: 2, untested: true },
     ]);
   });
 

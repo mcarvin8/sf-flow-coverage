@@ -8,7 +8,7 @@ import { type DashboardOrg, dashboardHtml } from '../../core/dashboard.js';
 import { driftFromSource, readSourceFlows } from '../../core/drift.js';
 import { DEFAULT_THRESHOLD } from '../../core/flowTypes.js';
 import { headCommit } from '../../core/git.js';
-import { ledgerOrgIds, readSnapshots } from '../../core/ledger.js';
+import { ledgerOrgIds, readSnapshots, salesforceCoveragePercent } from '../../core/ledger.js';
 import { diffLedger } from '../../core/ledgerDiff.js';
 
 Messages.importMessagesDirectoryFromMetaUrl(import.meta.url);
@@ -108,6 +108,10 @@ export default class FlowcovDashboard extends SfCommand<DashboardResult> {
       'utf8',
     );
     for (const warning of source?.warnings ?? []) this.warn(warning);
+    for (const org of orgs) {
+      const orgId = org.snapshots[org.snapshots.length - 1].org.orgId;
+      for (const warning of org.drift?.warnings ?? []) this.warn(`${orgId}: ${warning}`);
+    }
     this.logSuccess(messages.getMessage('info.written', [orgs.length, file]));
     return {
       file,
@@ -116,7 +120,7 @@ export default class FlowcovDashboard extends SfCommand<DashboardResult> {
         return {
           orgId: latest.org.orgId,
           snapshots: org.snapshots.length,
-          coveragePercent: latest.summary.coveragePercent,
+          coveragePercent: salesforceCoveragePercent(latest.summary),
           ...(org.drift ? { drifted: org.drift.drifted } : {}),
         };
       }),

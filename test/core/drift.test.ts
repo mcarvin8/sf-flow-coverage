@@ -39,7 +39,9 @@ describe('driftFromSource on a real ledger', () => {
       path: 'force-app/main/default/flows/Flowcov_Account_Partial.flow-meta.xml',
     });
     expect(drift.counts).toMatchObject({ matches: 1, differs: 2 });
-    expect(drift.warnings).toEqual([]);
+    expect(drift.warnings).toEqual([
+      'The snapshot was taken at commit 7c0ad78, but the source is at abcdef1. Flows changed between them show as drift until the org is deployed and snapshotted again.',
+    ]);
   });
 });
 
@@ -106,6 +108,28 @@ describe('driftFromSource', () => {
     expect(drift.warnings).toEqual([
       "1 Flow(s) couldn't be compared: the snapshot has no content hashes (taken with --no-fingerprints).",
     ]);
+  });
+
+  it("warns when the snapshot's commit differs from the source's, without changing the caller's warnings", () => {
+    const given = ['from reading files'];
+    const taken = { ...snapshot([flow('Same')]), git: { commit: 'a'.repeat(40) } };
+    const drift = driftFromSource(
+      taken,
+      new Map([file('Same')]),
+      { kind: 'source', projectDir: '.', commit: 'b'.repeat(40) },
+      given,
+    );
+    expect(drift.warnings).toEqual([
+      'from reading files',
+      'The snapshot was taken at commit aaaaaaa, but the source is at bbbbbbb. Flows changed between them show as drift until the org is deployed and snapshotted again.',
+    ]);
+    expect(given).toEqual(['from reading files']);
+    const same = driftFromSource(taken, new Map([file('Same')]), {
+      kind: 'source',
+      projectDir: '.',
+      commit: 'a'.repeat(40),
+    });
+    expect(same.warnings).toEqual([]);
   });
 
   it("isn't drift when everything matches, or can't be compared", () => {
@@ -233,6 +257,14 @@ describe('drift report', () => {
     expect(markdown).toContain('| `Changed` | Differs from source | 1 | Ada | 2026-12-13 |');
     expect(markdown).toContain('| `Source_Only` | In source as Active, not active in the org |  |  |  |');
     expect(markdown).toContain("> [!WARNING]\n> - 1 Flow(s) couldn't be compared");
+    const piped = driftMarkdown(
+      driftFromSource(
+        snapshot([flow('Changed', { lastModifiedBy: 'Ada | Ops' })]),
+        new Map([file('Changed', { hash: 'x' })]),
+        SOURCE,
+      ),
+    );
+    expect(piped).toContain('| Ada \\| Ops |');
     const clean = driftMarkdown(driftFromSource(snapshot([flow('Same')]), new Map([file('Same')]), SOURCE));
     expect(clean).not.toContain('|');
     expect(clean).not.toContain('WARNING');

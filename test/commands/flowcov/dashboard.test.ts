@@ -38,6 +38,12 @@ describe('flowcov dashboard', { timeout: 30_000 }, () => {
     const page = readFileSync(result.file, 'utf8');
     expect(page).toContain('Drift from source');
     expect(page).toContain('sf-flow-coverage@');
+    expect(ux.warn.getCalls().flatMap((c: { args: unknown[] }) => c.args)).toEqual([
+      // The fixture ledger's snapshot was taken at a fixed commit; the project is at whatever HEAD is.
+      expect.stringMatching(
+        new RegExp(`^${ORG}: The snapshot was taken at commit 7c0ad78, but the source is at [0-9a-f]{7}\.`),
+      ),
+    ]);
     expect(ux.logSuccess.getCalls().flatMap((c: { args: unknown[] }) => c.args)).toEqual([
       `Wrote a dashboard of 1 org(s) to ${join(out, 'index.html')}.`,
     ]);

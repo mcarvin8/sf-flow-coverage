@@ -18,26 +18,50 @@
 #          needs: deploy
 #          uses: ./.github/workflows/flow-coverage-snapshot.yml
 #          secrets: inherit
+#      Deploys don't record Flow coverage, even ones that run Apex tests, and a Flow's new version
+#      starts with none. So when called, this workflow runs the org's local Apex tests with
+#      --code-coverage before the snapshot; otherwise every Flow the deploy changed would alert as
+#      lost coverage. Pass `with: run-tests: false` to skip that, such as when the deploy workflow
+#      already runs `sf apex run test --code-coverage` after deploying.
 #   4. If branch protection stops the workflow pushing to the default branch, push to a branch of
 #      its own instead: check it out in the first step and push to it in the commit step.
 #   5. Optional: to get alerts in Slack, add an incoming webhook URL as the secret SLACK_WEBHOOK_URL.
 #      Without it, alerts still fail the job, which GitHub can notify you about.
-#   6. Optional: to publish the dashboard, set Settings > Pages > Source to "GitHub Actions". The
-#      dashboard job then publishes it after every run. Delete that job if you don't want it.
+#   6. Every run builds the dashboard and keeps it as a build artifact named flow-dashboard, which
+#      only people with access to the repository can download. To publish it with GitHub Pages
+#      instead, set Settings > Pages > Source to "GitHub Actions" and add the repository variable
+#      FLOWCOV_PUBLISH_DASHBOARD=true. GitHub Pages sites are public, even from a private
+#      repository, unless your organization uses Enterprise Cloud with private Pages: the page shows
+#      org IDs, every Flow's name, and the names of the people who saved them. Don't publish it for
+#      orgs whose details must stay private, such as government orgs.
+#
+# Each run logs in to each org once. If an org limits concurrent sessions, run this less often, or
+# take snapshots in the deploy workflow's own job, which is already logged in.
 #
 # After committing the snapshot, the job fails when the snapshot lost coverage, lowered org-wide
 # coverage, or activated an untested Flow (`history --fail-on`), or when the org drifted from the
 # checked-out source (`drift --fail-on-drift`). Change the alerts in the last step to suit each org.
 #
-# A snapshot records the coverage the org has at that moment. It doesn't run Apex tests: coverage
-# is recorded when tests run with --code-coverage, such as in each deploy.
+# A snapshot records the coverage the org has at that moment. Salesforce records Flow coverage only
+# when Apex tests run with `sf apex run test --code-coverage`: not in deploys, even ones that run
+# tests. Scheduled runs snapshot what the org has; runs called after a deploy run the tests first.
 name: Flow coverage snapshot
 
 on:
   schedule:
     - cron: "0 5 * * *" # daily, 05:00 UTC
   workflow_dispatch:
+    inputs:
+      run-tests:
+        description: Run local Apex tests with code coverage before the snapshot
+        type: boolean
+        default: false
   workflow_call:
+    inputs:
+      run-tests:
+        description: Run local Apex tests with code coverage before the snapshot
+        type: boolean
+        default: true
 
 permissions:
   contents: write # to commit the snapshot to the ledger
@@ -55,7 +79,8 @@ jobs:
   snapshot:
     name: Snapshot ${{ matrix.org }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Room for the Apex test run; lower it if you never run tests here.
+    timeout-minutes: 120
     strategy:
       # One org at a time, each committing on top of the last.
       max-parallel: 1
@@ -89,6 +114,18 @@ jobs:
           echo "$SFDX_AUTH_URL" > auth-url.txt
           sf org login sfdx-url --sfdx-url-file auth-url.txt --alias "$ORG"
           rm auth-url.txt
+
+      # Records coverage for the Flow versions a deploy just activated. Scheduled runs have no
+      # inputs, so they skip this.
+      - name: Run Apex tests with code coverage
+        id: tests
+        if: ${{ inputs.run-tests }}
+        # Failing tests still record coverage for the tests that ran, so the snapshot goes ahead;
+        # the last step fails the job for them.
+        continue-on-error: true
+        env:
+          ORG: ${{ matrix.org }}
+        run: sf apex run test --target-org "$ORG" --test-level RunLocalTests --code-coverage --wait 100 > /dev/null
 
       - name: Save a snapshot
         id: snapshot
@@ -149,21 +186,24 @@ jobs:
           fi
           exit 1
 
-  # Builds the dashboard from every org's snapshots and publishes it with GitHub Pages.
+      - name: Fail the job if Apex tests failed
+        if: ${{ !cancelled() && steps.tests.outcome == 'failure' }}
+        env:
+          ORG: ${{ matrix.org }}
+        run: |
+          echo "::error::Apex tests failed in $ORG. See the 'Run Apex tests with code coverage' step."
+          exit 1
+
+  # Builds the dashboard from every org's snapshots and keeps it as a build artifact.
   dashboard:
-    name: Publish the dashboard
+    name: Build the dashboard
     needs: snapshot
-    # Publish even when an org's alerts failed its job: the snapshots were committed before that.
+    # Build even when an org's alerts failed its job: the snapshots were committed before that.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -184,6 +224,33 @@ jobs:
       - name: Build the dashboard
         # Reads only the ledger and the project's Flow files: no org login.
         run: sf flowcov dashboard --output-dir site
+
+      - name: Keep the dashboard as a build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: flow-dashboard
+          path: site
+
+  # Publishes the dashboard with GitHub Pages: only when the repository variable
+  # FLOWCOV_PUBLISH_DASHBOARD is "true". Pages sites are public; see step 6 at the top.
+  publish-dashboard:
+    name: Publish the dashboard
+    needs: dashboard
+    if: ${{ !cancelled() && needs.dashboard.result == 'success' && vars.FLOWCOV_PUBLISH_DASHBOARD == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Download the dashboard
+        uses: actions/download-artifact@v8
+        with:
+          name: flow-dashboard
+          path: site
 
       - uses: actions/upload-pages-artifact@v5
         with:

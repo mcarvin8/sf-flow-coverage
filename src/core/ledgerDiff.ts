@@ -1,4 +1,4 @@
-import type { LedgerFlow, LedgerSnapshot, SnapshotTrigger } from './ledger.js';
+import { type LedgerFlow, type LedgerSnapshot, type SnapshotTrigger, salesforceCoveragePercent } from './ledger.js';
 
 /** Who saved a Flow version and when, as the snapshot recorded it. */
 type SavedBy = { lastModifiedBy?: string; lastModifiedDate?: string };
@@ -8,7 +8,7 @@ type SavedBy = { lastModifiedBy?: string; lastModifiedDate?: string };
  * alerts, a dashboard) is built from these.
  */
 export type LedgerEvent =
-  /** The org-wide coverage of counted Flows went up or down. */
+  /** Org-wide coverage, as Salesforce calculates it for deploy-as-active, went up or down. */
   | { kind: 'coverage-percent-changed'; from: number; to: number }
   /** A Flow has an active version now and didn't before. */
   | ({
@@ -28,6 +28,8 @@ export type LedgerEvent =
       toVersion?: number;
       /** False when the new version's content hashes the same as the old one's. Undefined without hashes. */
       contentChanged?: boolean;
+      /** True when the Flow counts toward deploy-as-active and no Apex test runs the new version. */
+      untested?: true;
     } & SavedBy)
   /**
    * No Apex test runs the active version any more. With `versionChanged`, it's because the Flow was
@@ -84,6 +86,7 @@ function flowEvents(before: LedgerFlow, after: LedgerFlow): LedgerEvent[] {
       ...(before.fingerprintHash && after.fingerprintHash
         ? { contentChanged: before.fingerprintHash !== after.fingerprintHash }
         : {}),
+      ...(after.counted && after.covered === false ? { untested: true as const } : {}),
       ...savedBy(after),
     });
   }
@@ -121,13 +124,9 @@ export function diffSnapshots(previous: LedgerSnapshot, current: LedgerSnapshot)
     );
   }
   const events: LedgerEvent[] = [];
-  if (previous.summary.coveragePercent !== current.summary.coveragePercent) {
-    events.push({
-      kind: 'coverage-percent-changed',
-      from: previous.summary.coveragePercent,
-      to: current.summary.coveragePercent,
-    });
-  }
+  const from = salesforceCoveragePercent(previous.summary);
+  const to = salesforceCoveragePercent(current.summary);
+  if (from !== to) events.push({ kind: 'coverage-percent-changed', from, to });
   const before = new Map(previous.flows.map((flow) => [flow.flowName, flow]));
   const after = new Map(current.flows.map((flow) => [flow.flowName, flow]));
   const names = [...new Set([...before.keys(), ...after.keys()])].sort((a, b) => a.localeCompare(b));
