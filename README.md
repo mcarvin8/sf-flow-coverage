@@ -6,11 +6,22 @@
 [![codecov](https://codecov.io/gh/mcarvin8/sf-flow-coverage/graph/badge.svg?token=7R49P3RQ47)](https://codecov.io/gh/mcarvin8/sf-flow-coverage)
 [![Mutation testing badge](https://img.shields.io/endpoint?style=flat&url=https%3A%2F%2Fbadge-api.stryker-mutator.io%2Fgithub.com%2Fmcarvin8%2Fsf-flow-coverage%2Fmain)](https://dashboard.stryker-mutator.io/reports/github.com/mcarvin8/sf-flow-coverage/main)
 
-Get your Salesforce org ready to deploy Flows as active.
+Flow test coverage for Salesforce: get your org ready to deploy Flows as active, keep every change covered, and keep the coverage history Salesforce deletes.
 
-Most production orgs deploy Flows as inactive and activate them by hand, because turning on **Deploy processes and flows as active** requires 75% Apex test coverage across every active autolaunched Flow and process, and few teams know how far they are from that bar.
+Most production orgs deploy Flows as inactive and activate them by hand, because turning on **Deploy processes and flows as active** requires 75% Apex test coverage across every active autolaunched Flow and process, and few teams know how far they are from that bar. Once the setting is on, Salesforce only checks the org-wide total, so a single Flow with no tests can still go live.
 
-`sf-flow-coverage` shows you the gap and helps you close it: it reports your org-wide Flow coverage and which active Flows have none, generates starter Apex tests for uncovered Flows, adds a per-Flow coverage gate to pull requests so you stay above the threshold once the setting is on, and exports Flow coverage to SonarQube, Cobertura, and lcov so it shows up next to your Apex coverage. Salesforce only checks that the org-wide total stays above 75%, so a single Flow with no tests can still go live.
+Salesforce also keeps no history. It deletes a Flow version's test coverage as soon as someone saves the Flow, and nothing tells you whether production runs the Flows that are in git.
+
+`sf-flow-coverage` covers the whole lifecycle:
+
+| | Commands | What you get |
+| --- | --- | --- |
+| **Get ready** | `readiness`, `scaffold` | Org-wide coverage against the threshold, which Flows to cover first, starter Apex tests, and manual test plans for screen Flows |
+| **Keep changes covered** | `gate` | A pull request check that every changed Flow has an Apex test, with a coverage diagram of what tests miss |
+| **Track over time** | `snapshot`, `history`, `drift`, `dashboard` | A coverage ledger in your own repository, the history of every change with alerts, drift from git and between orgs, and an HTML dashboard |
+| **Report** | `transform` | Flow coverage in SonarQube, Cobertura, and lcov, next to your Apex coverage |
+
+It all runs from the Salesforce CLI and in CI. The history lives in your repository as plain JSON files, with no server.
 
 <!-- TABLE OF CONTENTS -->
 <details>
@@ -21,18 +32,16 @@ Most production orgs deploy Flows as inactive and activate them by hand, because
   - [Quick start](#quick-start)
   - [How coverage is measured](#how-coverage-is-measured)
   - [Readiness report](#readiness-report)
-  - [Pull request gate](#pull-request-gate)
   - [Test scaffolding](#test-scaffolding)
+  - [Pull request gate](#pull-request-gate)
+  - [Track coverage over time](#track-coverage-over-time)
   - [Coverage reports](#coverage-reports)
-  - [Flow coverage ledger](#flow-coverage-ledger)
   - [CLI Command Reference](#cli-command-reference)
   - [AI coding agent skill](#ai-coding-agent-skill)
   - [Programmatic API](#programmatic-api)
   - [Issues](#issues)
   - [License](#license)
 </details>
-
----
 
 ## Requirements
 
@@ -50,23 +59,25 @@ sf plugins install sf-flow-coverage@x.y.z
 ## Quick start
 
 ```bash
-# 1. Run Apex tests so the org's Flow coverage is current
+# Get ready: run Apex tests so the org's Flow coverage is current, then see the gap
 sf apex run test --test-level RunLocalTests --code-coverage --wait 60 --target-org prod
-
-# 2. See how far you are from 75%, and which Flows to cover first
 sf flowcov readiness --target-org prod --since "6 months ago"
+sf flowcov scaffold --uncovered --target-org prod      # starter Apex tests for every uncovered Flow
 
-# 3. Generate starter Apex tests for every uncovered Flow
-sf flowcov scaffold --uncovered --target-org prod
-
-# 4. In CI, after deploying the branch and running tests, require coverage for each changed Flow
+# Keep changes covered: in CI, after deploying the branch and running tests
 sf flowcov gate --target-org ci-sandbox --from origin/main --to HEAD
 
-# 5. Publish Flow coverage to SonarQube next to your Apex coverage
-sf flowcov transform --target-org ci-sandbox --format sonar   # writes coverage/flow-coverage-sonar.xml
+# Track over time: after each deploy and on a schedule, then commit flow-ledger/
+sf flowcov snapshot --target-org prod --trigger ci
+sf flowcov history --fail-on coverage-lost --fail-on untested-activation
+sf flowcov drift --fail-on-drift                        # does prod run what's in git?
+sf flowcov dashboard                                    # writes flow-dashboard/index.html
+
+# Report: Flow coverage in SonarQube, next to your Apex coverage
+sf flowcov transform --target-org ci-sandbox --format sonar
 ```
 
-For the Apex side of step 5, see [Alongside Apex coverage](#alongside-apex-coverage).
+[docs/ci](docs/ci) has GitHub Actions workflows to copy: the pull request gate, snapshots with alerts and a published dashboard, and a weekly readiness report. For the Apex side of SonarQube, see [Alongside Apex coverage](#alongside-apex-coverage).
 
 ## How coverage is measured
 
@@ -99,6 +110,37 @@ Active screen Flows get their own list, ranked by changes the same way. They don
 It also reads whether **Deploy processes and flows as active** is already on and says what to do: turn it on once production is ready, or keep coverage up so deployments of active Flows keep working. The setting only affects production, so in a sandbox or scratch org the report points you to production instead.
 
 Pass `--fail-if-not-ready` to exit with code 1 below the threshold. For CI, see [Markdown output](#markdown-output).
+
+## Test scaffolding
+
+`sf flowcov scaffold` reads each Flow's `.flow-meta.xml` from your project and writes `<Flow>_FlowTest.cls` to your default package directory's `main/default/classes` folder (or `--output-dir`).
+
+| Flow type | Generated test |
+| --- | --- |
+| Record-triggered (create, update, delete) | Builds a record of the trigger object that meets the entry criteria, saves it, and asserts what the Flow does. |
+| Autolaunched (no trigger) | Starts the Flow with `Flow.Interview.createInterview` and asserts the output variables it is certain to set. |
+| Platform event | Publishes the event and delivers it with `Test.getEventBus().deliver()`. |
+| Schedule-triggered | Starts the Flow directly, since Apex tests can't fire the schedule. |
+| Process Builder | A placeholder test to fill in. |
+| Screen Flow | A manual test plan instead of a test class (see below). |
+
+Entry criteria are met whether they're filters or a formula, including related-record fields up to five relationships away, `$Record__Prior` in update tests, and `$Setup` custom settings. Each test asserts what the Flow is certain to do: the fields it sets, the records it creates, and the custom errors it raises.
+
+With a target org (`--target-org` or your default org), the command also reads the org so the test's records can be saved:
+
+- Required fields, and parent records for required lookups.
+- Field values that keep active validation rules and required lookup filters from blocking the save.
+- A record type that allows the test's restricted picklist values.
+- A test address in each field an email sends to.
+- A warning for each field the Flow uses that you can't see, and a TODO for approval processes other automation already submits the record to.
+
+Without an org, only common standard objects get required fields.
+
+Anything the command can't work out becomes a TODO, so expect some tests to fail until those are filled in. The command says how many TODOs each class has, and `--json` lists them, so a script or the [AI coding agent skill](#ai-coding-agent-skill) can work through them. Existing classes aren't overwritten unless you pass `--force`.
+
+Apex tests can't run a screen Flow, so for one, `scaffold` writes a manual test plan instead: `flow-test-plans/<Flow>.md` (or `--test-plan-dir`), with one checklist per path through its screens, decision outcomes, and fault paths. `--uncovered` only includes Flows that count toward the requirement, so name screen Flows with `--flow`, or pass `--screen-flows` for a plan for every active screen Flow in the project. It reads the project's Flow files, so it needs no org, and it keeps plans that already exist unless you add `--force`.
+
+For everything `scaffold` handles, see [How `sf flowcov scaffold` builds tests](https://github.com/mcarvin8/sf-flow-coverage/blob/main/docs/scaffold.md).
 
 ## Pull request gate
 
@@ -139,36 +181,57 @@ The exit code is the same as with the default output, and `--json` takes precede
 
 The gate's Markdown report also draws each changed Flow that tests run only in part as a Mermaid diagram, in a collapsed section under the results. Each element is marked ✅ when an Apex test runs it and ❌ when none does, so a reviewer can see which decision outcome or fault path still needs a test. GitHub renders the diagrams in pull request comments and job summaries. `--diagram all` draws every Flow the gate checks, and `--diagram off` none. Flows with more than 60 elements aren't drawn; the report lists their uncovered elements instead. The diagrams are also in the `diagram` field of the `--json` output. With `--diagram-dir <dir>`, each diagram is also written to `<dir>/<Flow>.md`, and the report says where they are instead of drawing them, which keeps a pull request comment short. Upload the directory as a CI artifact, or post each file as a comment of its own.
 
-## Test scaffolding
+## Track coverage over time
 
-`sf flowcov scaffold` reads each Flow's `.flow-meta.xml` from your project and writes `<Flow>_FlowTest.cls` to your default package directory's `main/default/classes` folder (or `--output-dir`).
+Salesforce keeps no history of Flow coverage: it deletes a Flow version's coverage as soon as someone saves a change to it. `sf flowcov` keeps that history in your own repository, as a ledger of snapshots, and every report reads from it. Only `snapshot` talks to the org; `history`, `drift`, and `dashboard` read the ledger and your source, so they need no org login.
 
-| Flow type | Generated test |
-| --- | --- |
-| Record-triggered (create, update, delete) | Builds a record of the trigger object that meets the entry criteria, saves it, and asserts what the Flow does. |
-| Autolaunched (no trigger) | Starts the Flow with `Flow.Interview.createInterview` and asserts the output variables it is certain to set. |
-| Platform event | Publishes the event and delivers it with `Test.getEventBus().deliver()`. |
-| Schedule-triggered | Starts the Flow directly, since Apex tests can't fire the schedule. |
-| Process Builder | A placeholder test to fill in. |
-| Screen Flow | A manual test plan instead of a test class (see below). |
+### Snapshots
 
-Entry criteria are met whether they're filters or a formula, including related-record fields up to five relationships away, `$Record__Prior` in update tests, and `$Setup` custom settings. Each test asserts what the Flow is certain to do: the fields it sets, the records it creates, and the custom errors it raises.
+`sf flowcov snapshot` writes one JSON file per run, `flow-ledger/<org ID>/<time>.json`, recording what the org runs at that moment:
 
-With a target org (`--target-org` or your default org), the command also reads the org so the test's records can be saved:
+- every active Flow version, including screen Flows, and whether it counts toward the deploy-as-active requirement
+- its Apex test coverage, the elements tests ran, and the test methods that run it
+- when, and by whom, it was last saved
+- a hash of its content
+- the org-wide coverage, what started the run (`--trigger manual|ci|scheduled`), and the commit checked out in `--project-dir`
 
-- Required fields, and parent records for required lookups.
-- Field values that keep active validation rules and required lookup filters from blocking the save.
-- A record type that allows the test's restricted picklist values.
-- A test address in each field an email sends to.
-- A warning for each field the Flow uses that you can't see, and a TODO for approval processes other automation already submits the record to.
+```bash
+# After each deploy, and on a schedule, from CI:
+sf flowcov snapshot --target-org prod --trigger ci
+git add flow-ledger && git commit -m "chore: snapshot prod Flow coverage"
+```
 
-Without an org, only common standard objects get required fields.
+Snapshots are never overwritten, and Flows are sorted by name, so successive snapshots diff cleanly. The content hash is computed the same way from a source `.flow-meta.xml` file, so a Flow whose hash matches its source file is running what's in git. Element counts are recorded only for Flows a test runs, since Salesforce counts a version's elements only once a test runs it. Reading each Flow's content for its hash takes one Tooling API query per Flow; `--no-fingerprints` skips it.
 
-Anything the command can't work out becomes a TODO, so expect some tests to fail until those are filled in. The command says how many TODOs each class has, and `--json` lists them, so a script or the [AI coding agent skill](#ai-coding-agent-skill) can work through them. Existing classes aren't overwritten unless you pass `--force`.
+### History and alerts
 
-Apex tests can't run a screen Flow, so for one, `scaffold` writes a manual test plan instead: `flow-test-plans/<Flow>.md` (or `--test-plan-dir`), with one checklist per path through its screens, decision outcomes, and fault paths. `--uncovered` only includes Flows that count toward the requirement, so name screen Flows with `--flow`, or pass `--screen-flows` for a plan for every active screen Flow in the project. It reads the project's Flow files, so it needs no org, and it keeps plans that already exist unless you add `--force`.
+`sf flowcov history` lists what changed between each snapshot and the one before it, newest first: org-wide coverage going up or down, Flows activated or no longer active, a Flow's active version changing (who saved it, and whether its content changed), coverage lost (including coverage Salesforce deleted because a Flow was saved), coverage gained, and tests running more or fewer of a Flow's elements.
 
-For everything `scaffold` handles, see [How `sf flowcov scaffold` builds tests](https://github.com/mcarvin8/sf-flow-coverage/blob/main/docs/scaffold.md).
+```bash
+sf flowcov history                                              # the ledger's only org
+sf flowcov history --org-id 00D5g000000AbCdEAK --output-format markdown >> "$GITHUB_STEP_SUMMARY"
+```
+
+`--fail-on` turns the history into an alert: `history --fail-on coverage-lost --fail-on untested-activation` exits with code 1 when the latest change, between the two newest snapshots, lost a Flow's coverage or activated a Flow no test runs. The other alerts are `coverage-dropped` (org-wide coverage went down), `version-changed`, `flow-activated`, and `flow-deactivated`. Only the latest change can alert, so run it right after taking a snapshot.
+
+### Drift
+
+`sf flowcov drift` checks whether an org runs what's in source: it compares the org's latest snapshot with the project's Flow files and lists each Flow that differs (such as a change made in the org, or a hotfix that was never committed), is active with no source file, or is `Active` in source but not active in the org. With `--compare-org-id`, it compares two orgs' latest snapshots instead, such as UAT with production. `--fail-on-drift` exits with code 1, for CI:
+
+```bash
+sf flowcov drift --fail-on-drift                                  # the ledger's only org against ./
+sf flowcov drift --org-id 00D5g000000AbCdEAK --compare-org-id 00D7x000000XyZwEAA
+```
+
+### Dashboard
+
+`sf flowcov dashboard` builds a single self-contained HTML page from every org in the ledger: each org's coverage against the deploy-as-active threshold, a chart of coverage over time, recent changes, drift from source, and every active Flow with its coverage and who last saved it. It loads nothing from elsewhere, so it can be published as it is, such as with GitHub Pages, or opened from disk.
+
+### Collecting history in CI
+
+A ledger is only as useful as its history, so take a snapshot on a schedule and after each deploy, and commit it. [docs/ci/github-actions-snapshot.yml](docs/ci/github-actions-snapshot.yml) is a GitHub Actions workflow to copy that does both for each org, adds each org's history to the job summary, fails the job (and posts to Slack if you add a webhook) when a snapshot lost coverage, lowered it, activated an untested Flow, or found drift from the checked-out source, and publishes the dashboard with GitHub Pages.
+
+The file format is a published contract, so other tools can read and write the ledger too: see [docs/ledger.md](docs/ledger.md) and the [JSON Schema](schemas/flow-ledger-snapshot.v1.json).
 
 ## Coverage reports
 
@@ -201,46 +264,6 @@ sonar.coverageReportPaths=coverage/apex-coverage-sonar.xml,coverage/flow-coverag
 ```
 
 Codecov, GitLab, and Azure DevOps take several Cobertura or lcov files in the same way.
-
-## Flow coverage ledger
-
-Salesforce keeps no history of Flow coverage: it deletes a Flow version's coverage as soon as someone saves a change to it. `sf flowcov snapshot` keeps that history in your own repository. Each run writes one JSON file, `flow-ledger/<org ID>/<time>.json`, recording what the org runs at that moment:
-
-- every active Flow version, including screen Flows, and whether it counts toward the deploy-as-active requirement
-- its Apex test coverage, the elements tests ran, and the test methods that run it
-- when, and by whom, it was last saved
-- a hash of its content
-- the org-wide coverage, what started the run (`--trigger manual|ci|scheduled`), and the commit checked out in `--project-dir`
-
-```bash
-# After each deploy, and on a schedule, from CI:
-sf flowcov snapshot --target-org prod --trigger ci
-git add flow-ledger && git commit -m "chore: snapshot prod Flow coverage"
-```
-
-Snapshots are never overwritten, and Flows are sorted by name, so successive snapshots diff cleanly. Comparing them shows coverage over time, coverage lost when a Flow was saved as a new version, and when a Flow's active version changed. The content hash is computed the same way from a source `.flow-meta.xml` file, so a Flow whose hash matches its source file is running what's in git.
-
-Element counts are recorded only for Flows a test runs, since Salesforce counts a version's elements only once a test runs it. Reading each Flow's content for its hash takes one Tooling API query per Flow; `--no-fingerprints` skips it.
-
-`sf flowcov history` reads the ledger and lists what changed between each snapshot and the one before it, newest first: org-wide coverage going up or down, Flows activated or no longer active, a Flow's active version changing (who saved it, and whether its content changed), coverage lost (including coverage Salesforce deleted because a Flow was saved), coverage gained, and tests running more or fewer of a Flow's elements. It reads only the ledger, so it needs no org login:
-
-```bash
-sf flowcov history                                              # the ledger's only org
-sf flowcov history --org-id 00D5g000000AbCdEAK --output-format markdown >> "$GITHUB_STEP_SUMMARY"
-```
-
-`--fail-on` turns the history into an alert: `history --fail-on coverage-lost --fail-on untested-activation` exits with code 1 when the latest change, between the two newest snapshots, lost a Flow's coverage or activated a Flow no test runs. The other alerts are `coverage-dropped` (org-wide coverage went down), `version-changed`, `flow-activated`, and `flow-deactivated`. Only the latest change can alert, so run it right after taking a snapshot.
-
-`sf flowcov drift` checks whether an org runs what's in source: it compares the org's latest snapshot with the project's Flow files and lists each Flow that differs (such as a change made in the org, or a hotfix that was never committed), is active with no source file, or is `Active` in source but not active in the org. With `--compare-org-id`, it compares two orgs' latest snapshots instead, such as UAT with production. `--fail-on-drift` exits with code 1, for CI:
-
-```bash
-sf flowcov drift --fail-on-drift                                  # the ledger's only org against ./
-sf flowcov drift --org-id 00D5g000000AbCdEAK --compare-org-id 00D7x000000XyZwEAA
-```
-
-`sf flowcov dashboard` builds a single self-contained HTML page from every org in the ledger: each org's coverage against the deploy-as-active threshold, a chart of coverage over time, recent changes, drift from source, and every active Flow with its coverage and who last saved it. It loads nothing from elsewhere, so it can be published as it is, such as with GitHub Pages, or opened from disk.
-
-To collect history, take a snapshot on a schedule and after each deploy, and commit it: [docs/ci/github-actions-snapshot.yml](docs/ci/github-actions-snapshot.yml) is a GitHub Actions workflow to copy that does both for each org, then fails the job, and posts to Slack if you add a webhook, when the snapshot lost coverage, lowered it, activated an untested Flow, or found drift from the checked-out source. It can also publish the dashboard with GitHub Pages after every run. The file format is a published contract, so other tools can read and write the ledger too: see [docs/ledger.md](docs/ledger.md) and the [JSON Schema](schemas/flow-ledger-snapshot.v1.json).
 
 ## CLI Command Reference
 

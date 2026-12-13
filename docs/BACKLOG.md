@@ -125,7 +125,7 @@ Done: `gate --output-format markdown` draws each changed Flow that tests run onl
 
 ### 30. One pull request comment per Flow
 
-The CI example posts the gate's whole report, diagrams included, as one pull request comment. GitHub caps a comment at 65,536 characters, so a pull request that changes many Flows tests run only in part can produce a report too long to post; the job summary still has it. Do this when a real pull request hits the limit, not before: one comment keeps the verdict and its diagrams together, and sfdx-hardis already posts a comment per changed Flow for its Flow diffs.
+The CI example posts the gate's whole report, diagrams included, as one pull request comment. GitHub caps a comment at 65,536 characters, so a pull request that changes many Flows tests run only in part can produce a report too long to post; the job summary still has it. Do this when a real pull request hits the limit, not before: one comment keeps the verdict and its diagrams together.
 
 - Done: `gate --diagram-dir <dir>` writes each drawn Flow to `<dir>/<Flow>.md` (with `diagramPath` in `--json`), with any `--output-format`, and the Markdown report then names the directory instead of drawing the diagrams.
 - In the CI example, post each file as its own comment, keyed by Flow (`comment-tag: flow-coverage-<FlowName>`), so each push updates it.
