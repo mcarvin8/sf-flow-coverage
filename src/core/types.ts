@@ -16,6 +16,29 @@ export type FlowTestRef = {
   methodName: string;
 };
 
+/** One Flow version a single test method ran, and how much of it. */
+export type TestMethodFlow = {
+  /** Flow API name, prefixed with `namespace__` for managed Flows. */
+  flowName: string;
+  flowVersionId: string;
+  versionNumber?: number;
+  processType: string;
+  status?: string;
+  /** True when the Flow counts toward the deploy-as-active coverage requirement. */
+  counted: boolean;
+  /** Elements this test method ran. */
+  elementsCovered: number;
+  elementsTotal: number;
+  /** Lowercased names of the elements this test method ran, when the org reports them. */
+  coveredElementNames?: string[];
+};
+
+/** The Flows one Apex test method ran, from the coverage its last run recorded. */
+export type TestMethodCoverage = FlowTestRef & {
+  /** Sorted by Flow name. */
+  flows: TestMethodFlow[];
+};
+
 /** Coverage of a single Flow version, as reported by the coverage source. */
 export type FlowCoverage = {
   /** Flow API name, prefixed with `namespace__` for managed Flows. */
@@ -98,6 +121,13 @@ export type CoverageSource = {
    * with no coverage recorded are left out.
    */
   getApexClassCoverage?(classNames: string[]): Promise<Map<string, number>>;
+  /**
+   * For each test method of the named Apex test classes (`ns.Class` or `ns__Class` for a managed
+   * class) that ran a Flow, the Flows it ran and the elements it reached on its own: each Flow's
+   * active version, or its latest when none is active. Methods that ran no such version are left
+   * out. Sorted by class, then method.
+   */
+  getTestMethodCoverage?(classNames: string[]): Promise<TestMethodCoverage[]>;
   /**
    * The elements and connectors of a Flow version, read from its content, to draw it. Undefined
    * when the source can't read the version's content.

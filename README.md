@@ -1015,7 +1015,17 @@ import { Org } from '@salesforce/core';
 const org = await Org.create({ aliasOrUsername: 'prod' });
 const source = new OrgCoverageSource(toolingQuery(org.getConnection()));
 const report = await buildReadinessReport({ source });
-console.log(`${report.coveragePercent}% of active Flows are covered`);
+console.log(`Flow coverage, as Salesforce calculates it: ${report.salesforceCoveragePercent}%`);
+```
+
+`getTestMethodCoverage` reads what each test method ran on its own, for tools that work beside the test being written. For each method of the named test classes, it lists the Flows it ran (each Flow's active version, or its latest when none is active) and the elements it reached:
+
+```typescript
+for (const method of await source.getTestMethodCoverage(['AccountFlowTest'])) {
+  for (const flow of method.flows) {
+    console.log(`${method.methodName} runs ${flow.flowName}: ${flow.elementsCovered} of ${flow.elementsTotal} elements`);
+  }
+}
 ```
 
 ## Issues

@@ -430,3 +430,137 @@ describe('OrgCoverageSource.getFlowDiagramGraph', () => {
     expect(await new OrgCoverageSource(fakeQuery({ Flow: [] }).query).getFlowDiagramGraph(A)).toBeUndefined();
   });
 });
+
+describe('OrgCoverageSource.getTestMethodCoverage', () => {
+  const coverageRow = (
+    id: string,
+    flowVersionId: string,
+    classId: string,
+    method: string,
+    covered: number,
+    notCovered: number,
+  ) => ({
+    Id: id,
+    FlowVersionId: flowVersionId,
+    ApexTestClassId: classId,
+    TestMethodName: method,
+    NumElementsCovered: covered,
+    NumElementsNotCovered: notCovered,
+  });
+
+  it('lists the Flows each test method ran, with the elements it reached on its own', async () => {
+    const { query, calls } = fakeQuery({
+      ApexClass: [
+        { Id: '01p000000000001AAA', Name: 'FlowTest', NamespacePrefix: null },
+        { Id: '01p000000000002AAA', Name: 'PkgTest', NamespacePrefix: 'acme' },
+        // Same name in another namespace: not asked for.
+        { Id: '01p000000000003AAA', Name: 'FlowTest', NamespacePrefix: 'other' },
+      ],
+      FlowTestCoverage: [
+        coverageRow('C1', A, '01p000000000001AAA', 'runsBoth', 1, 2),
+        coverageRow('C2', B, '01p000000000001AAA', 'runsBoth', 1, 0),
+        coverageRow('C3', A, '01p000000000001AAA', 'runsOne', 2, 1),
+        coverageRow('C4', A, '01p000000000002AAA', 'packaged', 0, 3),
+        // A version the Flow query doesn't return, and a class not asked for: left out.
+        coverageRow('C5', '301000000000009AAA', '01p000000000001AAA', 'runsBoth', 1, 0),
+        coverageRow('C6', A, '01p000000000003AAA', 'other', 1, 2),
+        // An older version of Partial_Flow, which Salesforce keeps coverage of: left out.
+        coverageRow('C7', '301000000000008AAA', '01p000000000001AAA', 'runsOne', 3, 0),
+      ],
+      Flow: [
+        flowRec(A, 'Partial_Flow', {
+          Definition: { DeveloperName: 'Partial_Flow', NamespacePrefix: null, ActiveVersionId: A, LatestVersionId: A },
+        }),
+        flowRec('301000000000008AAA', 'Partial_Flow', {
+          VersionNumber: 1,
+          Status: 'Obsolete',
+          Definition: { DeveloperName: 'Partial_Flow', NamespacePrefix: null, ActiveVersionId: A, LatestVersionId: A },
+        }),
+        // No version active: the latest counts.
+        flowRec(B, 'Screen_Flow', {
+          ProcessType: 'Flow',
+          Status: 'Obsolete',
+          VersionNumber: 4,
+          Definition: {
+            DeveloperName: 'Screen_Flow',
+            NamespacePrefix: null,
+            ActiveVersionId: null,
+            LatestVersionId: B,
+          },
+        }),
+      ],
+      FlowElementTestCoverage: [
+        { FlowTestCoverageId: 'C1', ElementName: 'Decide' },
+        { FlowTestCoverageId: 'C3', ElementName: 'decide' },
+        { FlowTestCoverageId: 'C3', ElementName: 'assign' },
+      ],
+    });
+    const source = new OrgCoverageSource(query);
+    const methods = await source.getTestMethodCoverage(['FlowTest', 'acme.PkgTest', 'Missing']);
+    expect(methods).toEqual([
+      {
+        className: 'acme.PkgTest',
+        methodName: 'packaged',
+        flows: [expect.objectContaining({ flowName: 'Partial_Flow', elementsCovered: 0, elementsTotal: 3 })],
+      },
+      {
+        className: 'FlowTest',
+        methodName: 'runsBoth',
+        flows: [
+          {
+            flowName: 'Partial_Flow',
+            flowVersionId: A,
+            versionNumber: 2,
+            processType: 'AutoLaunchedFlow',
+            status: 'Active',
+            counted: true,
+            elementsCovered: 1,
+            elementsTotal: 3,
+            coveredElementNames: ['decide'],
+          },
+          {
+            flowName: 'Screen_Flow',
+            flowVersionId: B,
+            versionNumber: 4,
+            processType: 'Flow',
+            status: 'Obsolete',
+            counted: false,
+            elementsCovered: 1,
+            elementsTotal: 1,
+          },
+        ],
+      },
+      {
+        className: 'FlowTest',
+        methodName: 'runsOne',
+        flows: [expect.objectContaining({ flowName: 'Partial_Flow', coveredElementNames: ['assign', 'decide'] })],
+      },
+    ]);
+    expect(calls[0]).toContain("WHERE Name IN ('FlowTest', 'PkgTest', 'Missing')");
+    expect(calls[1]).toContain('FROM FlowTestCoverage WHERE ApexTestClassId IN');
+  });
+
+  it('asks nothing for no classes, and finds nothing for classes or tests the org lacks', async () => {
+    const none = fakeQuery({});
+    expect(await new OrgCoverageSource(none.query).getTestMethodCoverage([])).toEqual([]);
+    expect(none.calls).toEqual([]);
+    expect(await new OrgCoverageSource(none.query).getTestMethodCoverage(['Missing'])).toEqual([]);
+    expect(none.calls).toHaveLength(1);
+
+    const noRuns = fakeQuery({ ApexClass: [{ Id: '01p000000000001AAA', Name: 'FlowTest', NamespacePrefix: null }] });
+    expect(await new OrgCoverageSource(noRuns.query).getTestMethodCoverage(['FlowTest'])).toEqual([]);
+    expect(noRuns.calls).toHaveLength(2);
+  });
+
+  it('counts elements without names when element coverage cannot be queried', async () => {
+    const { query } = fakeQuery({
+      ApexClass: [{ Id: '01p000000000001AAA', Name: 'FlowTest', NamespacePrefix: null }],
+      FlowTestCoverage: [coverageRow('C1', A, '01p000000000001AAA', 'one', 2, 1)],
+      Flow: [flowRec(A, 'Partial_Flow')],
+      FlowElementTestCoverage: new Error('no access'),
+    });
+    const [method] = await new OrgCoverageSource(query).getTestMethodCoverage(['FlowTest']);
+    expect(method.flows[0]).toMatchObject({ elementsCovered: 2, elementsTotal: 3 });
+    expect(method.flows[0]).not.toHaveProperty('coveredElementNames');
+  });
+});
