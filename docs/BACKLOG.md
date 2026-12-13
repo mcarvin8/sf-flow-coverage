@@ -185,6 +185,10 @@ Done: `sf flowcov dashboard` writes one self-contained `index.html` (no external
 
 Done: `snapshot` reads the Setup Audit Trail and records who last activated each active Flow version and when (`activatedAt`, `activatedBy`, and `activatedByDelegate` for "login as"). It matches each audit trail row to a version by unique name and version number. `flow-activated` and `version-changed` events carry it, `history` says it ("activated by Ada at 2026-12-13 01:52:15 UTC"), and the dashboard's Flow table has an Activated column. Salesforce keeps 180 days of audit trail and needs View Setup and Configuration to read it; without it, the snapshot warns and is saved without activations (`--no-activations` skips reading it). Possible next steps: who deactivated a Flow (its row is in the audit trail, but the Flow is no longer in the snapshot), and an alert when someone other than a configured CI user activates a Flow.
 
+### 42. Coverage per test method
+
+Done: `OrgCoverageSource.getTestMethodCoverage(classNames)` returns, for each method of the named Apex test classes, the Flows it ran and the elements it reached on its own, from FlowTestCoverage and FlowElementTestCoverage. Salesforce keeps coverage of older versions too, so only each Flow's active version (or latest, with none active) is listed. It's the base for a VS Code extension for Apex developers: a label above each test method naming the Flows it runs, and the Flow's diagram beside the test with each element marked as run by this test, by other tests, or by none. Possible next steps: that three-state diagram, and naming the tests that reach each element in `gate`'s report.
+
 ## Smaller items
 
 ### 12. List uncovered elements

@@ -14,6 +14,8 @@ import type {
   FlowCallees,
   FlowCoverage,
   FlowTestRef,
+  TestMethodCoverage,
+  TestMethodFlow,
   ToolingQuery,
 } from './types.js';
 
@@ -22,7 +24,12 @@ type FlowRecord = {
   VersionNumber?: number;
   ProcessType: string;
   Status?: string;
-  Definition?: { DeveloperName: string; NamespacePrefix?: string | null } | null;
+  Definition?: {
+    DeveloperName: string;
+    NamespacePrefix?: string | null;
+    ActiveVersionId?: string | null;
+    LatestVersionId?: string | null;
+  } | null;
 };
 
 type FlowDefinitionRecord = {
@@ -211,6 +218,69 @@ export class OrgCoverageSource implements CoverageSource {
       // Without coverage, every class reads as having none recorded.
     }
     return result;
+  }
+
+  public async getTestMethodCoverage(classNames: string[]): Promise<TestMethodCoverage[]> {
+    if (classNames.length === 0) return [];
+    // `ns.Class` (how test results name a managed class) or `ns__Class`.
+    const requested = new Set(classNames.map((name) => name.replace('.', '__').toLowerCase()));
+    const classes = (
+      await this.queryInChunks<ApexClassRecord>(
+        [...new Set(classNames.map((name) => splitFlowName(name.replace('.', '__')).developerName))],
+        (list) => `SELECT Id, Name, NamespacePrefix FROM ApexClass WHERE Name IN (${list})`,
+      )
+    ).filter((c) => requested.has(qualifiedFlowName(c.Name, c.NamespacePrefix).toLowerCase()));
+    if (classes.length === 0) return [];
+    const classNameById = new Map(
+      classes.map((c) => [idKey(c.Id), c.NamespacePrefix ? `${c.NamespacePrefix}.${c.Name}` : c.Name]),
+    );
+
+    const rows = await this.queryInChunks<FlowTestCoverageRecord>(
+      [...classNameById.keys()],
+      (list) =>
+        `SELECT Id, FlowVersionId, ApexTestClassId, TestMethodName, NumElementsCovered, NumElementsNotCovered FROM FlowTestCoverage WHERE ApexTestClassId IN (${list})`,
+    );
+    if (rows.length === 0) return [];
+    const flows = await this.queryInChunks<FlowRecord>(
+      [...new Set(rows.map((r) => r.FlowVersionId))],
+      (list) =>
+        `SELECT ${FLOW_FIELDS}, Definition.ActiveVersionId, Definition.LatestVersionId FROM Flow WHERE Id IN (${list})`,
+    );
+    // Salesforce keeps coverage of older versions too: keep the version that counts, the active one
+    // or, with none active, the latest, as `getFlowCoverage` reads.
+    const current = flows.filter((f) => {
+      const version = f.Definition?.ActiveVersionId ?? f.Definition?.LatestVersionId;
+      return !version || idKey(version) === idKey(f.Id);
+    });
+    const flowById = new Map(current.map((f) => [idKey(f.Id), f]));
+    const coveredElements = await this.loadCoveredElements(rows);
+
+    const methods = new Map<string, TestMethodCoverage>();
+    for (const row of rows) {
+      const className = row.ApexTestClassId ? classNameById.get(idKey(row.ApexTestClassId)) : undefined;
+      const flow = flowById.get(idKey(row.FlowVersionId));
+      if (!className || !flow) continue;
+      const methodName = row.TestMethodName ?? 'unknown';
+      const key = `${className}.${methodName}`;
+      const method = methods.get(key) ?? { className, methodName, flows: [] };
+      methods.set(key, method);
+      const names = coveredElements?.get(idKey(row.Id));
+      const entry: TestMethodFlow = {
+        flowName: qualifiedFlowName(flow.Definition?.DeveloperName ?? flow.Id, flow.Definition?.NamespacePrefix),
+        flowVersionId: flow.Id,
+        versionNumber: flow.VersionNumber,
+        processType: flow.ProcessType,
+        status: flow.Status,
+        counted: isCountedProcessType(flow.ProcessType),
+        elementsCovered: row.NumElementsCovered ?? names?.size ?? 0,
+        elementsTotal: (row.NumElementsCovered ?? 0) + (row.NumElementsNotCovered ?? 0),
+        ...(names ? { coveredElementNames: [...names].map((n) => n.toLowerCase()).sort() } : {}),
+      };
+      method.flows.push(entry);
+    }
+    return [...methods.values()]
+      .map((m) => ({ ...m, flows: m.flows.sort((a, b) => a.flowName.localeCompare(b.flowName)) }))
+      .sort((a, b) => a.className.localeCompare(b.className) || a.methodName.localeCompare(b.methodName));
   }
 
   /**
