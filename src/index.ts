@@ -22,6 +22,7 @@ export type {
 export {
   buildSnapshot,
   fingerprintHash,
+  fingerprintHashFromXml,
   flowVersionAudit,
   LEDGER_SCHEMA_VERSION,
   readSnapshots,

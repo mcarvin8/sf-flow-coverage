@@ -4,7 +4,7 @@
 #
 # Setup:
 #   1. Create a sandbox (or use a scratch org) that this workflow can deploy to.
-#   2. Get its auth URL with `sf org display --target-org <alias> --verbose --json` (result.sfdxAuthUrl)
+#   2. Get its auth URL with `sf org auth show-sfdx-auth-url --target-org <alias> --json` (result.sfdxAuthUrl)
 #      and save it as the repository secret SFDX_AUTH_URL_CI.
 #   3. Adjust the deploy step to match your project (source directory, test level).
 #

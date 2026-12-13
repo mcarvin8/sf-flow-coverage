@@ -64,6 +64,7 @@ describe('package entry point', () => {
       'evaluateGate',
       'findExclusion',
       'fingerprintHash',
+      'fingerprintHashFromXml',
       'flowVersionAudit',
       'formatCoverage',
       'gateMarkdown',

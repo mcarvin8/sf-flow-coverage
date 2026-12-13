@@ -157,6 +157,18 @@ Started: `readSnapshots` reads one org's snapshots (refusing a newer schema vers
 
 A local SQLite or DuckDB index rebuilt from the ledger's JSON files, so reports, a dashboard, and an MCP server can query history without reading every file.
 
+
+### 37. Ledger contract and collection
+
+Done: `schemas/flow-ledger-snapshot.v1.json` (JSON Schema, shipped in the npm package and exported as `sf-flow-coverage/schemas/*`) and `docs/ledger.md` describe the ledger's layout, fields, content hash, and compatibility rules, so other tools can read and write it; tests validate every fixture snapshot against the schema. `fingerprintHashFromXml` hashes a source file the way snapshots hash the org's copy. `docs/ci/github-actions-snapshot.yml` snapshots each org daily, by hand, or when called from a deploy workflow, adds the org's history to the job summary, and commits the ledger.
+
+### 38. Alerts
+
+`--fail-on <event kinds>` on `history` (and later `drift`), so a CI job fails, or notifies, when coverage is lost, an untested Flow is activated, or an org drifts from git. The CI example posts the Markdown to Slack or Microsoft Teams through a webhook; built-in integrations can wait.
+
+### 39. Dashboard
+
+`sf flowcov dashboard --ledger-dir … --output-dir site/` writes a static HTML page from the ledger: each org's coverage over time, recent events, the latest drift, and each Flow's history. Published with GitHub Pages from the snapshot workflow, so there's still no server.
 ## Smaller items
 
 ### 12. List uncovered elements

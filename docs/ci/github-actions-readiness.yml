@@ -3,7 +3,7 @@
 # Copy to .github/workflows/flow-coverage-readiness.yml in your Salesforce DX repository.
 #
 # Setup:
-#   1. Get production's auth URL with `sf org display --target-org <alias> --verbose --json` (result.sfdxAuthUrl)
+#   1. Get production's auth URL with `sf org auth show-sfdx-auth-url --target-org <alias> --json` (result.sfdxAuthUrl)
 #      and save it as the repository secret SFDX_AUTH_URL_PROD. Use a user that can run Apex tests.
 #   2. Adjust the schedule and threshold to match your org.
 #
