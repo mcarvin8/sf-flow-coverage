@@ -227,6 +227,15 @@ export async function writeSnapshot(ledgerDir: string, snapshot: LedgerSnapshot)
   return file;
 }
 
+/** The org IDs the ledger has snapshots for: its folders, sorted. */
+export async function ledgerOrgIds(ledgerDir: string): Promise<string[]> {
+  const entries = await readdir(ledgerDir, { withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+}
+
 /**
  * Reads one org's snapshots from the ledger, oldest first. Throws on a snapshot written with a
  * newer schema version than this reader understands, rather than misread it.

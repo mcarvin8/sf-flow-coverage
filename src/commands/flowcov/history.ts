@@ -1,10 +1,8 @@
-import { readdir } from 'node:fs/promises';
-import { join } from 'node:path';
 import { Messages, SfError } from '@salesforce/core';
 import { Flags, SfCommand } from '@salesforce/sf-plugins-core';
 
 import { historyLines, historyMarkdown } from '../../core/history.js';
-import { readSnapshots } from '../../core/ledger.js';
+import { ledgerOrgIds, readSnapshots } from '../../core/ledger.js';
 import { diffLedger, type LedgerDiff } from '../../core/ledgerDiff.js';
 import { OUTPUT_FORMATS } from '../../core/markdown.js';
 
@@ -67,10 +65,9 @@ export default class FlowcovHistory extends SfCommand<HistoryResult> {
 
   /** The ledger's org when it holds exactly one; otherwise asks for --org-id. */
   private async onlyOrg(ledgerDir: string): Promise<string> {
-    const entries = await readdir(ledgerDir, { withFileTypes: true });
-    const orgs = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+    const orgs = await ledgerOrgIds(ledgerDir);
     if (orgs.length === 1) return orgs[0];
-    if (orgs.length === 0) throw new SfError(messages.getMessage('error.emptyLedger', [join(ledgerDir)]));
-    throw new SfError(messages.getMessage('error.chooseOrg', [ledgerDir, orgs.sort().join(', ')]));
+    if (orgs.length === 0) throw new SfError(messages.getMessage('error.emptyLedger', [ledgerDir]));
+    throw new SfError(messages.getMessage('error.chooseOrg', [ledgerDir, orgs.join(', ')]));
   }
 }
