@@ -218,14 +218,22 @@ sf flowcov snapshot --target-org prod --trigger ci
 git add flow-ledger && git commit -m "chore: snapshot prod Flow coverage"
 ```
 
-Snapshots are never overwritten, and Flows are sorted by name, so successive snapshots diff cleanly. Comparing them shows coverage over time, coverage lost when a Flow was saved as a new version, and when a Flow's active version changed. The content hash is computed the same way from a source `.flow-meta.xml` file, so a Flow whose hash matches its source file is running what's in git. Reports that read the ledger are planned; for now, the files are plain JSON you can diff or query.
+Snapshots are never overwritten, and Flows are sorted by name, so successive snapshots diff cleanly. Comparing them shows coverage over time, coverage lost when a Flow was saved as a new version, and when a Flow's active version changed. The content hash is computed the same way from a source `.flow-meta.xml` file, so a Flow whose hash matches its source file is running what's in git.
 
 Element counts are recorded only for Flows a test runs, since Salesforce counts a version's elements only once a test runs it. Reading each Flow's content for its hash takes one Tooling API query per Flow; `--no-fingerprints` skips it.
+
+`sf flowcov history` reads the ledger and lists what changed between each snapshot and the one before it, newest first: org-wide coverage going up or down, Flows activated or no longer active, a Flow's active version changing (who saved it, and whether its content changed), coverage lost (including coverage Salesforce deleted because a Flow was saved), coverage gained, and tests running more or fewer of a Flow's elements. It reads only the ledger, so it needs no org login:
+
+```bash
+sf flowcov history                                              # the ledger's only org
+sf flowcov history --org-id 00D5g000000AbCdEAK --output-format markdown >> "$GITHUB_STEP_SUMMARY"
+```
 
 ## CLI Command Reference
 
 <!-- commands -->
 * [`sf flowcov gate`](#sf-flowcov-gate)
+* [`sf flowcov history`](#sf-flowcov-history)
 * [`sf flowcov readiness`](#sf-flowcov-readiness)
 * [`sf flowcov scaffold`](#sf-flowcov-scaffold)
 * [`sf flowcov snapshot`](#sf-flowcov-snapshot)
@@ -386,6 +394,53 @@ FLAG DESCRIPTIONS
 ```
 
 _See code: [src/commands/flowcov/gate.ts](https://github.com/mcarvin8/sf-flow-coverage/blob/main/src/commands/flowcov/gate.ts)_
+
+## `sf flowcov history`
+
+Show what changed in an org's Flows and their coverage, from the snapshots in a ledger.
+
+```
+USAGE
+  $ sf flowcov history [--json] [--flags-dir <value>] [-l <value>] [--org-id <value>] [--output-format human|markdown]
+
+FLAGS
+  -l, --ledger-dir=<value>      [default: flow-ledger] Ledger folder that `sf flowcov snapshot` writes to.
+      --org-id=<value>          ID of the org to show, the name of its folder in the ledger. Needed when the ledger
+                                holds more than one org.
+      --output-format=<option>  [default: human] Format of the history printed to standard output.
+                                <options: human|markdown>
+
+GLOBAL FLAGS
+  --flags-dir=<value>  Import flag values from a directory.
+  --json               Format output as json.
+
+DESCRIPTION
+  Show what changed in an org's Flows and their coverage, from the snapshots in a ledger.
+
+  Reads the snapshots `sf flowcov snapshot` saved for one org and compares each one with the one before it, newest
+  change first: org-wide coverage going up or down, Flows activated or no longer active, a Flow's active version
+  changing (who saved it, and whether its content changed), coverage lost (including coverage Salesforce deleted because
+  a Flow was saved as a new version), coverage gained, and tests running more or fewer of a Flow's elements.
+
+  It reads only the ledger, so it needs no org login, and works on a ledger committed to git in CI. It shows the
+  ledger's only org, or the one named with --org-id when the ledger holds several. --output-format markdown prints the
+  history as Markdown for a pull request comment or a GitHub Actions job summary.
+
+EXAMPLES
+  Show the history of the only org in ./flow-ledger:
+
+    $ sf flowcov history
+
+  Show one org's history from another ledger folder:
+
+    $ sf flowcov history --ledger-dir ledger --org-id 00D5g000000AbCdEAK
+
+  Add the history to a GitHub Actions job summary:
+
+    $ sf flowcov history --output-format markdown >> "$GITHUB_STEP_SUMMARY"
+```
+
+_See code: [src/commands/flowcov/history.ts](https://github.com/mcarvin8/sf-flow-coverage/blob/main/src/commands/flowcov/history.ts)_
 
 ## `sf flowcov readiness`
 

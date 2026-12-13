@@ -19,6 +19,13 @@ describe('diffLedger on a real ledger', () => {
     const diffs = diffLedger(await readSnapshots(LEDGER, ORG));
     expect(diffs.map((d) => [d.from, d.to])).toHaveLength(5);
     expect(diffs.every((d) => d.orgId === ORG)).toBe(true);
+    expect(diffs.map((d) => [d.trigger, d.commit?.slice(0, 7)])).toEqual([
+      ['ci', '77149ae'],
+      ['ci', '77149ae'],
+      ['ci', '3804653'],
+      ['scheduled', '7c0ad78'],
+      ['manual', '7c0ad78'],
+    ]);
 
     // The Partial Flow is saved as version 2: its coverage is deleted.
     expect(diffs[0].events).toMatchObject([
@@ -102,6 +109,7 @@ describe('diffSnapshots', () => {
       orgId: ORG,
       from: '2026-12-13T00:00:00.000Z',
       to: '2026-12-14T00:00:00.000Z',
+      trigger: 'manual',
       events: [],
     });
   });

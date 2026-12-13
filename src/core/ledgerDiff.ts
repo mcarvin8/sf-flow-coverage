@@ -1,4 +1,4 @@
-import type { LedgerFlow, LedgerSnapshot } from './ledger.js';
+import type { LedgerFlow, LedgerSnapshot, SnapshotTrigger } from './ledger.js';
 
 /** Who saved a Flow version and when, as the snapshot recorded it. */
 type SavedBy = { lastModifiedBy?: string; lastModifiedDate?: string };
@@ -48,6 +48,10 @@ export type LedgerDiff = {
   from: string;
   /** `takenAt` of the later snapshot. */
   to: string;
+  /** What started the later snapshot. */
+  trigger: SnapshotTrigger;
+  /** The commit checked out when the later snapshot was taken, when it recorded one. */
+  commit?: string;
   /** Org-wide change first, then each Flow's changes, Flows sorted by name. */
   events: LedgerEvent[];
 };
@@ -129,7 +133,14 @@ export function diffSnapshots(previous: LedgerSnapshot, current: LedgerSnapshot)
       events.push({ kind: 'flow-activated', flowName: name, versionNumber: now.versionNumber, ...savedBy(now) });
     else if (old) events.push({ kind: 'flow-deactivated', flowName: name, versionNumber: old.versionNumber });
   }
-  return { orgId: current.org.orgId, from: previous.takenAt, to: current.takenAt, events };
+  return {
+    orgId: current.org.orgId,
+    from: previous.takenAt,
+    to: current.takenAt,
+    trigger: current.trigger,
+    ...(current.git ? { commit: current.git.commit } : {}),
+    events,
+  };
 }
 
 /**

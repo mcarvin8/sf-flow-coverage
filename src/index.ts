@@ -10,6 +10,7 @@ export { COUNTED_PROCESS_TYPES, DEFAULT_THRESHOLD, isCountedProcessType } from '
 export { parseFlowXml } from './core/flowXml.js';
 export type { GateCandidate, GateOptions } from './core/gate.js';
 export { collectChangedFlows, evaluateGate } from './core/gate.js';
+export { describeLedgerEvent, historyMarkdown } from './core/history.js';
 export type {
   FlowVersionAudit,
   LedgerFlow,
