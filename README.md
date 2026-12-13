@@ -24,6 +24,7 @@ Most production orgs deploy Flows as inactive and activate them by hand, because
   - [Pull request gate](#pull-request-gate)
   - [Test scaffolding](#test-scaffolding)
   - [Coverage reports](#coverage-reports)
+  - [Flow coverage ledger](#flow-coverage-ledger)
   - [CLI Command Reference](#cli-command-reference)
   - [AI coding agent skill](#ai-coding-agent-skill)
   - [Programmatic API](#programmatic-api)
@@ -201,12 +202,33 @@ sonar.coverageReportPaths=coverage/apex-coverage-sonar.xml,coverage/flow-coverag
 
 Codecov, GitLab, and Azure DevOps take several Cobertura or lcov files in the same way.
 
+## Flow coverage ledger
+
+Salesforce keeps no history of Flow coverage: it deletes a Flow version's coverage as soon as someone saves a change to it. `sf flowcov snapshot` keeps that history in your own repository. Each run writes one JSON file, `flow-ledger/<org ID>/<time>.json`, recording what the org runs at that moment:
+
+- every active Flow version, including screen Flows, and whether it counts toward the deploy-as-active requirement
+- its Apex test coverage, the elements tests ran, and the test methods that run it
+- when, and by whom, it was last saved
+- a hash of its content
+- the org-wide coverage, what started the run (`--trigger manual|ci|scheduled`), and the commit checked out in `--project-dir`
+
+```bash
+# After each deploy, and on a schedule, from CI:
+sf flowcov snapshot --target-org prod --trigger ci
+git add flow-ledger && git commit -m "chore: snapshot prod Flow coverage"
+```
+
+Snapshots are never overwritten, and Flows are sorted by name, so successive snapshots diff cleanly. Comparing them shows coverage over time, coverage lost when a Flow was saved as a new version, and when a Flow's active version changed. The content hash is computed the same way from a source `.flow-meta.xml` file, so a Flow whose hash matches its source file is running what's in git. Reports that read the ledger are planned; for now, the files are plain JSON you can diff or query.
+
+Element counts are recorded only for Flows a test runs, since Salesforce counts a version's elements only once a test runs it. Reading each Flow's content for its hash takes one Tooling API query per Flow; `--no-fingerprints` skips it.
+
 ## CLI Command Reference
 
 <!-- commands -->
 * [`sf flowcov gate`](#sf-flowcov-gate)
 * [`sf flowcov readiness`](#sf-flowcov-readiness)
 * [`sf flowcov scaffold`](#sf-flowcov-scaffold)
+* [`sf flowcov snapshot`](#sf-flowcov-snapshot)
 * [`sf flowcov transform`](#sf-flowcov-transform)
 
 ## `sf flowcov gate`
@@ -558,6 +580,66 @@ FLAG DESCRIPTIONS
 ```
 
 _See code: [src/commands/flowcov/scaffold.ts](https://github.com/mcarvin8/sf-flow-coverage/blob/main/src/commands/flowcov/scaffold.ts)_
+
+## `sf flowcov snapshot`
+
+Save a snapshot of the org's active Flows and their coverage to a ledger folder in your repository.
+
+```
+USAGE
+  $ sf flowcov snapshot -o <value> [--json] [--flags-dir <value>] [--api-version <value>] [-l <value>] [-d <value>]
+    [--trigger manual|ci|scheduled] [--fingerprints]
+
+FLAGS
+  -d, --project-dir=<value>  [default: .] Git repository whose checked-out commit is recorded in the snapshot.
+  -l, --ledger-dir=<value>   [default: flow-ledger] Folder the snapshot is written to, under a subfolder named for the
+                             org ID.
+  -o, --target-org=<value>   (required) Username or alias of the target org. Not required if the `target-org`
+                             configuration variable is already set.
+      --api-version=<value>  Override the api version used for api requests made by this command
+      --[no-]fingerprints    Read each Flow's content to record its hash. Takes one Tooling API query per Flow.
+      --trigger=<option>     [default: manual] What started this snapshot: a person (manual), a deploy pipeline (ci), or
+                             a schedule (scheduled).
+                             <options: manual|ci|scheduled>
+
+GLOBAL FLAGS
+  --flags-dir=<value>  Import flag values from a directory.
+  --json               Format output as json.
+
+DESCRIPTION
+  Save a snapshot of the org's active Flows and their coverage to a ledger folder in your repository.
+
+  Writes one JSON file per run to `<ledger-dir>/<org ID>/<time>.json`, recording what the org runs right now: every
+  active Flow version, whether it counts toward the deploy-as-active requirement, its Apex test coverage and the tests
+  that run it, when and by whom it was last saved, and a hash of its content. Active screen Flows are recorded too,
+  without coverage, since Apex tests can't run them. Each snapshot also records the org-wide coverage, what started it
+  (--trigger), and the commit checked out in --project-dir.
+
+  Snapshots are never overwritten. Commit the ledger folder to git, for example from a CI job after each deploy and on a
+  nightly schedule, and the history shows what Salesforce doesn't keep: coverage over time, coverage lost when a Flow is
+  saved as a new version (Salesforce deletes a version's FlowTestCoverage when it changes), when the active version of a
+  Flow changed, and whether the org runs the same content as source. The content hash is computed the same way from a
+  source `.flow-meta.xml` file, so equal hashes mean the org runs what's in source.
+
+  FlowTestCoverage is filled in when Apex tests run in the org with code coverage on (for example, `sf apex run test
+  --test-level RunLocalTests --code-coverage --wait 60`). Plain `sf apex run test` and check-only deploys record none.
+  Reading each Flow's content for its hash takes one Tooling API query per Flow; pass --no-fingerprints to skip it.
+
+EXAMPLES
+  Save a snapshot of the default org to ./flow-ledger:
+
+    $ sf flowcov snapshot
+
+  Save a snapshot of production from a CI job after a deploy:
+
+    $ sf flowcov snapshot --target-org prod --trigger ci
+
+  Save to another folder without reading Flow content:
+
+    $ sf flowcov snapshot --ledger-dir ledger --no-fingerprints
+```
+
+_See code: [src/commands/flowcov/snapshot.ts](https://github.com/mcarvin8/sf-flow-coverage/blob/main/src/commands/flowcov/snapshot.ts)_
 
 ## `sf flowcov transform`
 

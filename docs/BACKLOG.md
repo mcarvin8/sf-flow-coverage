@@ -135,6 +135,26 @@ The CI example posts the gate's whole report, diagrams included, as one pull req
 
 Done: `npm run test:nuts:org` (`test/org-nuts`, its own Vitest config, left out of `npm run test:nuts` and the smoke test) creates a one-day scratch org from a Dev Hub, deploys `test/fixtures/org-project` (one Flow an Apex test covers in full, one in part, one not at all), runs that test with `--code-coverage`, checks `readiness`, `gate` (results, exit code, and the coverage diagram in JSON and Markdown), and `transform`, and deletes the org. The **Org NUTs** workflow runs it in one Linux job, weekly, by hand, and on pull requests labeled `org-nuts` (not Dependabot or forks), with the Dev Hub's auth URL in `TESTKIT_AUTH_URL`. Release pull requests get the label by hand, since release-please's token doesn't start workflows. Possible next steps: a Flow covered only on a latest inactive version, and `gate --from` with a git history in the fixture.
 
+## Flow coverage ledger
+
+An append-only history of what each org runs, kept in the customer's own repository: Salesforce deletes a Flow version's coverage when the Flow is saved, so it keeps no history. Every report reads the ledger; build them in this order.
+
+### 33. Snapshot command
+
+Done: `sf flowcov snapshot` writes `<ledger-dir>/<org ID>/<time>.json` (schema version 1, never overwritten, Flows sorted by name): every active Flow version including screen Flows, whether it counts, its coverage and covering tests, element counts only for covered versions, who last saved it and when (`LastModifiedBy.Name`, falling back to the user ID), a hash of its content fingerprint, org-wide coverage, `--trigger`, and the commit in `--project-dir`. Tested against a scratch org: the fixture's hashes match its source files.
+
+### 34. Drift report
+
+Hash each source `.flow-meta.xml` the same way as the snapshot, and compare with an org's latest snapshot: Flows whose active version isn't the content in git, Flows in git that aren't active in the org, and active Flows with no source file. Also compare two orgs' latest snapshots (UAT against production). Exits non-zero on drift with a flag, for CI.
+
+### 35. Activation and coverage history reports
+
+From consecutive snapshots of one org: when each Flow's active version changed and who saved it, coverage gained or lost per Flow (including coverage lost because a Flow was saved as a new version), and the org-wide percentage over time. Markdown output, like `readiness` and `gate`.
+
+### 36. Snapshot index and query
+
+A local SQLite or DuckDB index rebuilt from the ledger's JSON files, so reports, a dashboard, and an MCP server can query history without reading every file.
+
 ## Smaller items
 
 ### 12. List uncovered elements

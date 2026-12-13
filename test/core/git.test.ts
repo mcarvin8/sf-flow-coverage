@@ -3,7 +3,14 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { getChangedFlowFiles, getFlowChurn, isGitRepo, parseSince, showFileAtRevision } from '../../src/core/git.js';
+import {
+  getChangedFlowFiles,
+  getFlowChurn,
+  headCommit,
+  isGitRepo,
+  parseSince,
+  showFileAtRevision,
+} from '../../src/core/git.js';
 import { flowXml, TempGitRepo } from '../gitRepo.js';
 
 const FLOWS = 'force-app/main/default/flows';
@@ -30,6 +37,17 @@ describe('git helpers', () => {
   afterAll(() => {
     repo.remove();
     rmSync(notRepo, { recursive: true, force: true });
+  });
+
+  it('reads the commit HEAD points to', async () => {
+    expect(await headCommit(repo.dir)).toBe(repo.git('rev-parse', 'HEAD').trim());
+    expect(await headCommit(notRepo)).toBeUndefined();
+    const empty = new TempGitRepo();
+    try {
+      expect(await headCommit(empty.dir)).toBeUndefined();
+    } finally {
+      empty.remove();
+    }
   });
 
   it('detects git repositories', async () => {
