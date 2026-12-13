@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.13.0...v0.14.0) (2026-12-13)
+
+
+### Features
+
+* **snapshot:** save Flow coverage snapshots to a ledger in the repository ([#93](https://github.com/mcarvin8/sf-flow-coverage/issues/93)) ([e184fc3](https://github.com/mcarvin8/sf-flow-coverage/commit/e184fc3e8e14d25cd3bd9f6e2c257709da451e12))
+
 ## [0.13.0](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.12.0...v0.13.0) (2026-12-01)
 
 
