@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.15.0](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.14.0...v0.15.0) (2026-12-13)
+
+
+### Features
+
+* **dashboard:** build an HTML dashboard of Flow coverage from the ledger ([#100](https://github.com/mcarvin8/sf-flow-coverage/issues/100)) ([36db14f](https://github.com/mcarvin8/sf-flow-coverage/commit/36db14f0e798d3e358218b483f42f14149e6ad37))
+* **drift:** check whether an org runs the Flows in source ([#98](https://github.com/mcarvin8/sf-flow-coverage/issues/98)) ([a1c3e22](https://github.com/mcarvin8/sf-flow-coverage/commit/a1c3e228976ca790b5869e6c02b438abe602a715))
+* **history:** alert on lost coverage and untested activations with --fail-on ([#99](https://github.com/mcarvin8/sf-flow-coverage/issues/99)) ([055510b](https://github.com/mcarvin8/sf-flow-coverage/commit/055510bf7f2c49f189e5a91b1d51b65419f6eb9a))
+* **history:** show what changed between Flow coverage snapshots ([#95](https://github.com/mcarvin8/sf-flow-coverage/issues/95)) ([890dce8](https://github.com/mcarvin8/sf-flow-coverage/commit/890dce8524fbfbfbf3ee7ef8a8646b98094d5c60))
+* **ledger:** publish the snapshot schema and a CI example that collects history ([#97](https://github.com/mcarvin8/sf-flow-coverage/issues/97)) ([2c5b0a4](https://github.com/mcarvin8/sf-flow-coverage/commit/2c5b0a49af7adc76d60eaa76eecbe330854e3989))
+
 ## [0.14.0](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.13.0...v0.14.0) (2026-12-13)
 
 
