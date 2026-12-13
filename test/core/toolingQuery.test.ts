@@ -81,6 +81,7 @@ describe('package entry point', () => {
       'ledgerOrgIds',
       'matchAlerts',
       'metadataRead',
+      'orgScaffoldReaders',
       'parseDeployResult',
       'parseFlowXml',
       'parseIgnoreFile',

@@ -1052,6 +1052,18 @@ const { file } = await takeSnapshot({
 });
 ```
 
+`scaffoldTests` generates the Apex tests `sf flowcov scaffold` does. Pass `orgScaffoldReaders` to read from the org what the command reads with `--target-org`: required fields, validation rules, lookup filters, email alert recipients, and the picklist values each record type allows:
+
+```typescript
+import { orgScaffoldReaders, scaffoldTests } from 'sf-flow-coverage';
+
+const { created, skipped } = await scaffoldTests({
+  flowNames: ['Account_After_Save'],
+  projectDir: '.',
+  ...orgScaffoldReaders(org.getConnection()),
+});
+```
+
 `testCoverageDiagram` draws a Flow as one test sees it: a Mermaid flowchart with each element marked ✅ when this test runs it, 🔷 when only other tests do, and ❌ when no test does. Pass the elements the test ran and the elements any test ran:
 
 ```typescript
