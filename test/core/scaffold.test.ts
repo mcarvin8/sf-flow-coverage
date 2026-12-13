@@ -1,10 +1,15 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { findFlowFiles, readProjectConfig } from '../../src/core/projectFiles.js';
-import { DEFAULT_APEX_API_VERSION, findActiveScreenFlows, scaffoldTests } from '../../src/core/scaffold.js';
+import {
+  DEFAULT_APEX_API_VERSION,
+  findActiveScreenFlows,
+  orgScaffoldReaders,
+  scaffoldTests,
+} from '../../src/core/scaffold.js';
 import { FIXTURE_FLOWS, FIXTURE_PROJECT } from '../helpers.js';
 
 // Scaffolding the fixture project reads every Flow file and can take more than Vitest's default 5s
@@ -344,5 +349,32 @@ describe('findActiveScreenFlows', () => {
     } finally {
       rmSync(project, { recursive: true, force: true });
     }
+  });
+});
+
+describe('orgScaffoldReaders', () => {
+  it('reads every scaffold input from the org connection', async () => {
+    const connection = {
+      describe: vi.fn().mockResolvedValue({ fields: [{ name: 'Name' }], recordTypeInfos: [] }),
+      tooling: { query: vi.fn().mockResolvedValue({ records: [] }) },
+      metadata: { read: vi.fn().mockResolvedValue([]) },
+      request: vi.fn().mockResolvedValue({ picklistFieldValues: { Industry: { values: [{ value: 'Banking' }] } } }),
+      getApiVersion: () => '65.0',
+    } as unknown as Parameters<typeof orgScaffoldReaders>[0];
+    const readers = orgScaffoldReaders(connection);
+
+    expect(Object.keys(readers).sort()).toEqual([
+      'describe',
+      'emailAlerts',
+      'lookupFilters',
+      'recordTypePicklists',
+      'validationRules',
+    ]);
+    expect(await readers.describe('Account')).toEqual({ fields: [{ name: 'Name' }], recordTypeInfos: [] });
+    expect(await readers.validationRules('Account')).toEqual([]);
+    expect(await readers.recordTypePicklists('Account', '012000000000001')).toEqual({ Industry: ['Banking'] });
+    expect(connection.request).toHaveBeenCalledWith(
+      '/services/data/v65.0/ui-api/object-info/Account/picklist-values/012000000000001',
+    );
   });
 });

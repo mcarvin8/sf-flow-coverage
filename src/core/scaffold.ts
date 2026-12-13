@@ -1,17 +1,24 @@
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import type { Connection } from '@salesforce/core';
+
 import { apexClassMetaXml, flowKind, generateApexTest } from './apexTemplate.js';
 import { apexTodos } from './apexTodos.js';
 import { type ApprovalSubmit, approvalConflictNote, approvalSubmit, resubmitNote } from './approvals.js';
 import { conditionFromValidationRule, entryCondition, fieldPaths } from './conditions.js';
-import type { ReadEmailAlerts } from './emailAlerts.js';
+import { emailAlertReader, type ReadEmailAlerts } from './emailAlerts.js';
 import { flowFieldReferences, inaccessibleFields } from './fieldReferences.js';
 import { isCountedProcessType, isScreenFlow } from './flowTypes.js';
 import { parseFlowXml } from './flowXml.js';
-import type { LookupFilter, ReadLookupFilters } from './lookupFilters.js';
+import { type LookupFilter, lookupFilterReader, type ReadLookupFilters } from './lookupFilters.js';
 import { findFlowFiles, readProjectConfig } from './projectFiles.js';
-import { choosable, type ReadRecordTypePicklists, type RecordTypePicklists } from './recordTypes.js';
+import {
+  choosable,
+  picklistValueReader,
+  type ReadRecordTypePicklists,
+  type RecordTypePicklists,
+} from './recordTypes.js';
 import {
   canInsertParent,
   type DescribeObject,
@@ -21,8 +28,9 @@ import {
   type ObjectFields,
 } from './requiredFields.js';
 import { screenFlowTestPlan } from './testPlan.js';
+import { describeObject, metadataRead, toolingQuery } from './toolingQuery.js';
 import type { FlowMetadata, ScaffoldResult } from './types.js';
-import type { ReadValidationRules, ValidationRule } from './validationRules.js';
+import { type ReadValidationRules, type ValidationRule, validationRuleReader } from './validationRules.js';
 
 export const DEFAULT_APEX_API_VERSION = '65.0';
 
@@ -52,6 +60,27 @@ export type ScaffoldOptions = {
   /** Reads the picklist values each record type allows, so a test picks a record type that allows its values. */
   recordTypePicklists?: ReadRecordTypePicklists;
 };
+
+/** The org readers in ScaffoldOptions: everything scaffolding reads from an org. */
+export type ScaffoldOrgReaders = Required<
+  Pick<ScaffoldOptions, 'describe' | 'validationRules' | 'lookupFilters' | 'emailAlerts' | 'recordTypePicklists'>
+>;
+
+/**
+ * Reads what scaffolding needs from an org, as `sf flowcov scaffold --target-org` does: required
+ * fields, validation rules, lookup filters, email alert recipients, and record type picklist values.
+ */
+export function orgScaffoldReaders(
+  connection: Pick<Connection, 'tooling' | 'metadata' | 'describe' | 'request' | 'getApiVersion'>,
+): ScaffoldOrgReaders {
+  return {
+    describe: describeObject(connection),
+    validationRules: validationRuleReader(toolingQuery(connection)),
+    lookupFilters: lookupFilterReader(metadataRead(connection)),
+    emailAlerts: emailAlertReader(metadataRead(connection)),
+    recordTypePicklists: picklistValueReader(connection),
+  };
+}
 
 /** sObjects a generated test creates records of. */
 function objectsToCreate(flow: FlowMetadata): string[] {

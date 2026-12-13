@@ -1,13 +1,9 @@
 import { Messages, SfError } from '@salesforce/core';
 import { Flags, SfCommand } from '@salesforce/sf-plugins-core';
-import { emailAlertReader } from '../../core/emailAlerts.js';
-import { lookupFilterReader } from '../../core/lookupFilters.js';
 import { OrgCoverageSource } from '../../core/orgCoverageSource.js';
-import { picklistValueReader } from '../../core/recordTypes.js';
-import { findActiveScreenFlows, scaffoldTests } from '../../core/scaffold.js';
-import { describeObject, metadataRead, toolingQuery } from '../../core/toolingQuery.js';
+import { findActiveScreenFlows, orgScaffoldReaders, scaffoldTests } from '../../core/scaffold.js';
+import { toolingQuery } from '../../core/toolingQuery.js';
 import type { ScaffoldResult } from '../../core/types.js';
-import { validationRuleReader } from '../../core/validationRules.js';
 
 Messages.importMessagesDirectoryFromMetaUrl(import.meta.url);
 const messages = Messages.loadMessages('sf-flow-coverage', 'flowcov.scaffold');
@@ -81,11 +77,7 @@ export default class FlowcovScaffold extends SfCommand<ScaffoldResult> {
       testPlanDir: flags['test-plan-dir'],
       force: flags.force,
       dryRun: flags['dry-run'],
-      describe: connection ? describeObject(connection) : undefined,
-      validationRules: connection ? validationRuleReader(toolingQuery(connection)) : undefined,
-      lookupFilters: connection ? lookupFilterReader(metadataRead(connection)) : undefined,
-      emailAlerts: connection ? emailAlertReader(metadataRead(connection)) : undefined,
-      recordTypePicklists: connection ? picklistValueReader(connection) : undefined,
+      ...(connection ? orgScaffoldReaders(connection) : {}),
     });
 
     const verb = flags['dry-run'] ? 'Would create' : 'Created';
