@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.17.0...v0.18.0) (2026-12-13)
+
+
+### Features
+
+* export orgScaffoldReaders to scaffold tests from code with the org's metadata ([#113](https://github.com/mcarvin8/sf-flow-coverage/issues/113)) ([7c534db](https://github.com/mcarvin8/sf-flow-coverage/commit/7c534db2eb48cae708d3a0b679037dd425ccaf1a))
+
 ## [0.17.0](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.16.0...v0.17.0) (2026-12-13)
 
 
