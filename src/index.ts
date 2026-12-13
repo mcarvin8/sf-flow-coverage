@@ -2,7 +2,7 @@ export type { Alert, AlertKind } from './core/alerts.js';
 export { ALERT_KINDS, matchAlerts } from './core/alerts.js';
 export { apexClassMetaXml, apexTestClassName, generateApexTest } from './core/apexTemplate.js';
 export type { FlowDiagramEdge, FlowDiagramGraph, FlowDiagramNode } from './core/coverageDiagram.js';
-export { coverageDiagram, diagramGraphFromMetadata } from './core/coverageDiagram.js';
+export { coverageDiagram, diagramGraphFromMetadata, testCoverageDiagram } from './core/coverageDiagram.js';
 export type { CoverageFormat } from './core/coverageFormats.js';
 export { COVERAGE_FORMATS, formatCoverage } from './core/coverageFormats.js';
 export type { DashboardOptions, DashboardOrg } from './core/dashboard.js';

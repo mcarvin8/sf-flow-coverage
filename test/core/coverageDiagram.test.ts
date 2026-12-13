@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { coverageDiagram, diagramGraphFromMetadata, type FlowDiagramGraph } from '../../src/core/coverageDiagram.js';
+import {
+  coverageDiagram,
+  diagramGraphFromMetadata,
+  type FlowDiagramGraph,
+  testCoverageDiagram,
+} from '../../src/core/coverageDiagram.js';
 
 const to = (targetReference: string) => ({ targetReference });
 
@@ -143,9 +148,29 @@ describe('coverageDiagram', () => {
     expect(diagram).not.toContain('classDef stop');
   });
 
+  it('marks each element as run by this test, only by other tests, or by no test', () => {
+    const diagram = testCoverageDiagram(graph, ['END'], ['end', 'SAVE']);
+    expect(diagram).toContain('  e0{"✅ Decision<br/>Is it #quot;big#quot; #lt;yes#gt;?"}:::covered');
+    expect(diagram).toContain('  e1{{"❌ Loop<br/>Each"}}:::uncovered');
+    expect(diagram).toContain('  e2["🔷 Update Records<br/>Save"]:::other');
+    expect(diagram).toContain('  e2 -.->|"Fault"| e0');
+    expect(diagram?.split('\n').slice(-4)).toEqual([
+      '  classDef covered fill:#dafbe1,stroke:#1a7f37,color:#1f2328',
+      '  classDef other fill:#ddf4ff,stroke:#0969da,color:#1f2328',
+      '  classDef uncovered fill:#ffebe9,stroke:#cf222e,color:#1f2328,stroke-dasharray:5 3',
+      '  classDef stop fill:#eaeef2,stroke:#59636e,color:#1f2328',
+    ]);
+  });
+
+  it('marks an element this test ran as run by it even when the other list leaves it out', () => {
+    expect(testCoverageDiagram(graph, ['Each'], [])).toContain('  e1{{"✅ Loop<br/>Each"}}:::covered');
+  });
+
   it('draws nothing for a Flow without elements or with too many', () => {
     expect(coverageDiagram({ nodes: [], edges: [] }, [])).toBeUndefined();
     expect(coverageDiagram(graph, [], 2)).toBeUndefined();
     expect(coverageDiagram(graph, [], 3)).toContain('flowchart TD');
+    expect(testCoverageDiagram({ nodes: [], edges: [] }, [], [])).toBeUndefined();
+    expect(testCoverageDiagram(graph, [], [], 2)).toBeUndefined();
   });
 });

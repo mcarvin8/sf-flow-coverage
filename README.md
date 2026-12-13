@@ -1028,6 +1028,20 @@ for (const method of await source.getTestMethodCoverage(['AccountFlowTest'])) {
 }
 ```
 
+`testCoverageDiagram` draws a Flow as one test sees it: a Mermaid flowchart with each element marked ✅ when this test runs it, 🔷 when only other tests do, and ❌ when no test does. Pass the elements the test ran and the elements any test ran:
+
+```typescript
+import { testCoverageDiagram } from 'sf-flow-coverage';
+
+const [method] = await source.getTestMethodCoverage(['AccountFlowTest']);
+const flow = method.flows[0];
+const [allTests] = await source.getFlowCoverage([flow.flowName]);
+const graph = await source.getFlowDiagramGraph(flow.flowVersionId);
+if (graph) {
+  console.log(testCoverageDiagram(graph, flow.coveredElementNames ?? [], allTests?.coveredElementNames ?? []));
+}
+```
+
 ## Issues
 
 Bugs or feature requests? Submit an [issue](https://github.com/mcarvin8/sf-flow-coverage/issues). To contribute, or to try a pull request before it's released, see [CONTRIBUTING.md](CONTRIBUTING.md).

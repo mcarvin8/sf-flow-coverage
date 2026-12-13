@@ -187,7 +187,7 @@ Done: `snapshot` reads the Setup Audit Trail and records who last activated each
 
 ### 42. Coverage per test method
 
-Done: `OrgCoverageSource.getTestMethodCoverage(classNames)` returns, for each method of the named Apex test classes, the Flows it ran and the elements it reached on its own, from FlowTestCoverage and FlowElementTestCoverage. Salesforce keeps coverage of older versions too, so only each Flow's active version (or latest, with none active) is listed. It's the base for a VS Code extension for Apex developers: a label above each test method naming the Flows it runs, and the Flow's diagram beside the test with each element marked as run by this test, by other tests, or by none. Possible next steps: that three-state diagram, and naming the tests that reach each element in `gate`'s report.
+Done: `OrgCoverageSource.getTestMethodCoverage(classNames)` returns, for each method of the named Apex test classes, the Flows it ran and the elements it reached on its own, from FlowTestCoverage and FlowElementTestCoverage. Salesforce keeps coverage of older versions too, so only each Flow's active version (or latest, with none active) is listed. It's the base for a VS Code extension for Apex developers: a label above each test method naming the Flows it runs, and the Flow's diagram beside the test with each element marked as run by this test, by other tests, or by none. `testCoverageDiagram(graph, thisTest, allTests)` draws that three-state diagram: ✅ run by this test, 🔷 only by other tests, ❌ by none. Possible next step: naming the tests that reach each element in `gate`'s report.
 
 ## Smaller items
 
