@@ -56,6 +56,7 @@ describe('package entry point', () => {
       'buildSnapshot',
       'collectChangedFlows',
       'coverageDiagram',
+      'dashboardHtml',
       'dataQuery',
       'describeAlert',
       'describeLedgerEvent',
