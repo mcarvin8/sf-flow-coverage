@@ -238,11 +238,14 @@ sf flowcov drift --fail-on-drift                                  # the ledger's
 sf flowcov drift --org-id 00D5g000000AbCdEAK --compare-org-id 00D7x000000XyZwEAA
 ```
 
-To collect history, take a snapshot on a schedule and after each deploy, and commit it: [docs/ci/github-actions-snapshot.yml](docs/ci/github-actions-snapshot.yml) is a GitHub Actions workflow to copy that does both for each org, then fails the job, and posts to Slack if you add a webhook, when the snapshot lost coverage, lowered it, activated an untested Flow, or found drift from the checked-out source. The file format is a published contract, so other tools can read and write the ledger too: see [docs/ledger.md](docs/ledger.md) and the [JSON Schema](schemas/flow-ledger-snapshot.v1.json).
+`sf flowcov dashboard` builds a single self-contained HTML page from every org in the ledger: each org's coverage against the deploy-as-active threshold, a chart of coverage over time, recent changes, drift from source, and every active Flow with its coverage and who last saved it. It loads nothing from elsewhere, so it can be published as it is, such as with GitHub Pages, or opened from disk.
+
+To collect history, take a snapshot on a schedule and after each deploy, and commit it: [docs/ci/github-actions-snapshot.yml](docs/ci/github-actions-snapshot.yml) is a GitHub Actions workflow to copy that does both for each org, then fails the job, and posts to Slack if you add a webhook, when the snapshot lost coverage, lowered it, activated an untested Flow, or found drift from the checked-out source. It can also publish the dashboard with GitHub Pages after every run. The file format is a published contract, so other tools can read and write the ledger too: see [docs/ledger.md](docs/ledger.md) and the [JSON Schema](schemas/flow-ledger-snapshot.v1.json).
 
 ## CLI Command Reference
 
 <!-- commands -->
+* [`sf flowcov dashboard`](#sf-flowcov-dashboard)
 * [`sf flowcov drift`](#sf-flowcov-drift)
 * [`sf flowcov gate`](#sf-flowcov-gate)
 * [`sf flowcov history`](#sf-flowcov-history)
@@ -250,6 +253,55 @@ To collect history, take a snapshot on a schedule and after each deploy, and com
 * [`sf flowcov scaffold`](#sf-flowcov-scaffold)
 * [`sf flowcov snapshot`](#sf-flowcov-snapshot)
 * [`sf flowcov transform`](#sf-flowcov-transform)
+
+## `sf flowcov dashboard`
+
+Build an HTML dashboard of Flow coverage from the ledger.
+
+```
+USAGE
+  $ sf flowcov dashboard [--json] [--flags-dir <value>] [-l <value>] [-r <value>] [-d <value>] [--drift] [--threshold
+    <value>]
+
+FLAGS
+  -d, --project-dir=<value>  [default: .] Salesforce DX project whose Flow files each org is compared with.
+  -l, --ledger-dir=<value>   [default: flow-ledger] Ledger folder that `sf flowcov snapshot` writes to.
+  -r, --output-dir=<value>   [default: flow-dashboard] Folder the dashboard's index.html is written to.
+      --[no-]drift           Compare each org's latest snapshot with the project's Flow files. On by default when the
+                             project has Flow files.
+      --threshold=<value>    [default: 75] Coverage percentage the org needs to deploy Flows as active, shown as a line
+                             on each chart.
+
+GLOBAL FLAGS
+  --flags-dir=<value>  Import flag values from a directory.
+  --json               Format output as json.
+
+DESCRIPTION
+  Build an HTML dashboard of Flow coverage from the ledger.
+
+  Writes a single self-contained page, `index.html` in --output-dir, from every org in the ledger: each org's current
+  coverage against the deploy-as-active threshold and its change since the previous snapshot, a chart of coverage over
+  time (with its data as a table), recent changes from the history, and every active Flow with its coverage, version,
+  and who last saved it. Uncovered Flows are listed first.
+
+  When --project-dir has Flow files, each org's latest snapshot is also compared with them, as `sf flowcov drift` does,
+  and the page shows which Flows differ from source. Pass --no-drift to leave that out, for example when the ledger
+  holds orgs that aren't deployed from this project.
+
+  The page loads nothing from elsewhere, so it can be published as it is, such as with GitHub Pages from the workflow
+  that takes snapshots, or opened from disk. It reads only the ledger and the project's files, so it needs no org login.
+
+EXAMPLES
+  Build the dashboard from ./flow-ledger into ./flow-dashboard:
+
+    $ sf flowcov dashboard
+
+  Build it into a folder GitHub Pages publishes, without comparing with source:
+
+    $ sf flowcov dashboard --output-dir site --no-drift
+```
+
+_See code: [src/commands/flowcov/dashboard.ts](https://github.com/mcarvin8/sf-flow-coverage/blob/main/src/commands/flowcov/dashboard.ts)_
 
 ## `sf flowcov drift`
 

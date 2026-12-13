@@ -173,6 +173,8 @@ Done: `history --fail-on coverage-lost|coverage-dropped|untested-activation|vers
 ### 39. Dashboard
 
 `sf flowcov dashboard --ledger-dir … --output-dir site/` writes a static HTML page from the ledger: each org's coverage over time, recent events, the latest drift, and each Flow's history. Published with GitHub Pages from the snapshot workflow, so there's still no server.
+
+Done: `sf flowcov dashboard` writes one self-contained `index.html` (no external scripts or styles, light and dark mode) from every org in the ledger: coverage tiles with the change since the previous snapshot and the threshold, a step chart of coverage over time with the threshold line, a crosshair tooltip (also by keyboard) and the data as a table, recent changes, drift from `--project-dir` when it has Flow files (`--no-drift` to skip), and every active Flow with uncovered ones first. The snapshot workflow example publishes it with GitHub Pages after every run. Possible next steps: a per-Flow history page, and coverage by Flow type.
 ## Smaller items
 
 ### 12. List uncovered elements

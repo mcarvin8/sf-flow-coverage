@@ -5,6 +5,8 @@ export type { FlowDiagramEdge, FlowDiagramGraph, FlowDiagramNode } from './core/
 export { coverageDiagram, diagramGraphFromMetadata } from './core/coverageDiagram.js';
 export type { CoverageFormat } from './core/coverageFormats.js';
 export { COVERAGE_FORMATS, formatCoverage } from './core/coverageFormats.js';
+export type { DashboardOptions, DashboardOrg } from './core/dashboard.js';
+export { dashboardHtml } from './core/dashboard.js';
 export type { DriftAgainst, DriftFlow, DriftResult, DriftStatus, SourceFlow } from './core/drift.js';
 export { driftBetweenOrgs, driftFromSource, driftMarkdown, readSourceFlows } from './core/drift.js';
 export type { Exclusion } from './core/exclusions.js';
