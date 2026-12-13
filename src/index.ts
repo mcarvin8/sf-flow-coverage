@@ -51,6 +51,8 @@ export type { DescribeField, DescribeObject, RequiredFieldMap } from './core/req
 export { requiredFieldValues } from './core/requiredFields.js';
 export type { ScaffoldOptions } from './core/scaffold.js';
 export { scaffoldTests } from './core/scaffold.js';
+export type { TakeSnapshotOptions, TakeSnapshotResult } from './core/takeSnapshot.js';
+export { takeSnapshot } from './core/takeSnapshot.js';
 export { dataQuery, describeObject, metadataRead, toolingQuery } from './core/toolingQuery.js';
 export type {
   FlowCoverageLine,
