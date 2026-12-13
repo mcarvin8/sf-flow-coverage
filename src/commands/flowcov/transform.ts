@@ -5,8 +5,7 @@ import { Messages } from '@salesforce/core';
 import { Flags, SfCommand } from '@salesforce/sf-plugins-core';
 
 import { COVERAGE_FILE_NAMES, COVERAGE_FORMATS, formatCoverage } from '../../core/coverageFormats.js';
-import { OrgCoverageSource } from '../../core/orgCoverageSource.js';
-import { toolingQuery } from '../../core/toolingQuery.js';
+import { coverageSource } from '../../core/deployResult.js';
 import { buildFlowFileCoverage } from '../../core/transform.js';
 import type { TransformResult } from '../../core/types.js';
 
@@ -19,8 +18,12 @@ export default class FlowcovTransform extends SfCommand<TransformResult> {
   public static override readonly examples = messages.getMessages('examples');
 
   public static override readonly flags = {
-    'target-org': Flags.requiredOrg(),
+    'target-org': Flags.optionalOrg(),
     'api-version': Flags.orgApiVersion(),
+    'deploy-result': Flags.file({
+      summary: messages.getMessage('flags.deploy-result.summary'),
+      exists: true,
+    }),
     format: Flags.option({
       summary: messages.getMessage('flags.format.summary'),
       options: COVERAGE_FORMATS,
@@ -41,11 +44,16 @@ export default class FlowcovTransform extends SfCommand<TransformResult> {
 
   public async run(): Promise<TransformResult> {
     const { flags } = await this.parse(FlowcovTransform);
-    const connection = flags['target-org'].getConnection(flags['api-version']);
+    const { source, warnings } = await coverageSource(
+      flags['target-org']?.getConnection(flags['api-version']),
+      flags['deploy-result'],
+      messages.getMessage('error.noOrg'),
+    );
+    for (const warning of warnings) this.warn(warning);
 
     this.spinner.start('Reading Flow coverage');
     const report = await buildFlowFileCoverage({
-      source: new OrgCoverageSource(toolingQuery(connection)),
+      source,
       projectDir: flags['project-dir'],
     });
     this.spinner.stop();

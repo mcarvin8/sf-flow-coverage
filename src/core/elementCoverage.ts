@@ -12,12 +12,28 @@ export async function findUncoveredElements(
 ): Promise<UncoveredElement[] | undefined> {
   if (!flow.covered) return undefined;
   if (flow.elementsTotal > 0 && flow.elementsCovered >= flow.elementsTotal) return [];
-  if (!flow.coveredElementNames || !source.getFlowFingerprint) return undefined;
+  if ((!flow.coveredElementNames && !flow.uncoveredElementNames) || !source.getFlowFingerprint) return undefined;
   const fingerprint = await source.getFlowFingerprint(flow.flowVersionId);
   if (!fingerprint) return undefined;
-  // FlowElementTestCoverage reports element names in lower case.
-  const covered = new Set(flow.coveredElementNames.map((name) => name.toLowerCase()));
-  return executableElements(fingerprint).filter((element) => !covered.has(element.name.toLowerCase()));
+  const elements = executableElements(fingerprint);
+  const covered = coveredElementSet(
+    flow,
+    elements.map((element) => element.name),
+  );
+  return covered && elements.filter((element) => !covered.has(element.name.toLowerCase()));
+}
+
+/**
+ * Lowercased names of the elements some test ran, out of `elementNames` (all of the Flow's
+ * elements): from the covered names the org reports, or else from the uncovered names a deployment
+ * result reports. Undefined when the source reports neither.
+ */
+export function coveredElementSet(flow: FlowCoverage, elementNames: readonly string[]): Set<string> | undefined {
+  // FlowElementTestCoverage and deployment results report element names in lower case.
+  if (flow.coveredElementNames) return new Set(flow.coveredElementNames.map((name) => name.toLowerCase()));
+  if (!flow.uncoveredElementNames) return undefined;
+  const uncovered = new Set(flow.uncoveredElementNames.map((name) => name.toLowerCase()));
+  return new Set(elementNames.map((name) => name.toLowerCase()).filter((name) => !uncovered.has(name)));
 }
 
 const MAX_LISTED = 5;

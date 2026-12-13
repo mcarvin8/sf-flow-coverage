@@ -714,4 +714,71 @@ describe('flowcov commands', { timeout: 30_000 }, () => {
       );
     });
   });
+  describe('--deploy-result', () => {
+    const DEPLOY = join('test', 'fixtures', 'deploy-results', 'deploy-start.json');
+
+    it('gates Flows on the tests a deployment ran, with no org', async () => {
+      const result = await FlowcovGate.run([
+        '--deploy-result',
+        DEPLOY,
+        '--flow',
+        'Flowcov_Account_Partial',
+        '--flow',
+        'Flowcov_Case_Untested',
+      ]);
+      expect(result.flows.map((f) => [f.flowName, f.status])).toEqual([
+        ['Flowcov_Account_Partial', 'pass'],
+        ['Flowcov_Case_Untested', 'fail'],
+      ]);
+      expect(process.exitCode).toBe(1);
+    });
+
+    it('writes coverage reports from a deployment, with no org', async () => {
+      const reports = join(out, 'reports');
+      const result = await FlowcovTransform.run([
+        '--deploy-result',
+        DEPLOY,
+        '--project-dir',
+        join('test', 'fixtures', 'org-project'),
+        '--format',
+        'lcov',
+        '--output-dir',
+        reports,
+      ]);
+      expect(result.flows.map((f) => [f.flowName, f.elementsCovered, f.elementsTotal])).toEqual([
+        ['Flowcov_Account_Partial', 2, 3],
+        ['Flowcov_Case_Untested', 0, 1],
+        ['Flowcov_Contact_Full', 1, 1],
+      ]);
+      expect(readFileSync(join(reports, 'flow-coverage.info'), 'utf8')).toContain(
+        'Flowcov_Case_Untested.flow-meta.xml',
+      );
+    });
+
+    it("shows Salesforce's Flow coverage warnings from the deployment", async () => {
+      const warned = join(out, 'warned.json');
+      writeFileSync(
+        warned,
+        JSON.stringify({
+          result: {
+            details: {
+              runTestResult: {
+                flowCoverage: [],
+                flowCoverageWarnings: [{ message: 'Org-wide Flow coverage is below 75%.' }],
+              },
+            },
+          },
+        }),
+      );
+      await FlowcovGate.run(['--deploy-result', warned, '--flow', 'Missing']);
+      expect(logged()).toContain('Org-wide Flow coverage is below 75%.');
+    });
+
+    it('needs an org or a deployment result', async () => {
+      await expect(FlowcovTransform.run(['--format', 'lcov', '--output-dir', out])).rejects.toThrow(
+        'Pass --target-org, or --deploy-result',
+      );
+      await expect(FlowcovGate.run(['--flow', 'A'])).rejects.toThrow('Pass --target-org, or --deploy-result');
+    });
+  });
 });

@@ -37,6 +37,11 @@ export type FlowCoverage = {
    */
   coveredElementNames?: string[];
   /**
+   * Lowercased names of the elements no test ran, when the source reports those instead of the
+   * covered ones (a deployment result does). Undefined when it doesn't.
+   */
+  uncoveredElementNames?: string[];
+  /**
    * How this version relates to the Flow's other versions, when known (set by `getFlowCoverage`):
    * - `current`: it is the active version and the latest one.
    * - `noActiveVersion`: no version is active; this is the latest, inactive version.

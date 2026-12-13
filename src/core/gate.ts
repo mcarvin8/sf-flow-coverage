@@ -1,6 +1,6 @@
 import { missingCoverageWarning } from './coverageCheck.js';
 import { coverageDiagram, MAX_DIAGRAM_ELEMENTS } from './coverageDiagram.js';
-import { describeElements, findUncoveredElements } from './elementCoverage.js';
+import { coveredElementSet, describeElements, findUncoveredElements } from './elementCoverage.js';
 import { type Exclusion, exclusionReason, findExclusion } from './exclusions.js';
 import { screenFlowCallees, untestedSubflows } from './flowCallees.js';
 import { compareFingerprints, type FlowFingerprint, fingerprintFromXml } from './flowFingerprint.js';
@@ -69,7 +69,8 @@ export type GateOptions = {
 
 function coverageOutcome(flow: FlowCoverage, minElementCoverage: number): Pick<GateFlowResult, 'status' | 'reason'> {
   if (!flow.covered) {
-    return { status: 'fail', reason: `No Apex test runs version ${flow.versionNumber ?? '?'} of this Flow.` };
+    const version = flow.versionNumber === undefined ? 'this Flow' : `version ${flow.versionNumber} of this Flow`;
+    return { status: 'fail', reason: `No Apex test runs ${version}.` };
   }
   if (flow.elementCoveragePercent < minElementCoverage) {
     return {
@@ -77,6 +78,8 @@ function coverageOutcome(flow: FlowCoverage, minElementCoverage: number): Pick<G
       reason: `Element coverage ${flow.elementCoveragePercent}% is below the required ${minElementCoverage}%.`,
     };
   }
+  // A deployment result says a test ran the Flow, but not which.
+  if (flow.tests.length === 0) return { status: 'pass', reason: 'Run by Apex tests.' };
   return { status: 'pass', reason: `Covered by ${flow.tests.length} test method(s).` };
 }
 
@@ -109,7 +112,11 @@ async function addDiagram(
   if (mode === 'uncovered' && (result.uncoveredElements?.length ?? 0) === 0) return;
   const graph = await source.getFlowDiagramGraph(flow.flowVersionId);
   if (!graph) return;
-  const diagram = coverageDiagram(graph, flow.coveredElementNames ?? []);
+  const covered = coveredElementSet(
+    flow,
+    graph.nodes.map((node) => node.name),
+  );
+  const diagram = coverageDiagram(graph, [...(covered ?? [])]);
   if (diagram) result.diagram = diagram;
   else if (graph.nodes.length > MAX_DIAGRAM_ELEMENTS) {
     result.diagramNote = `Not drawn: ${graph.nodes.length} elements is more than the ${MAX_DIAGRAM_ELEMENTS} a diagram shows.`;

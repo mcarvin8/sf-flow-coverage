@@ -341,7 +341,7 @@ describe('evaluateGate', () => {
   it('reports an unknown version number', async () => {
     const source = fakeSource([coverage('X', { covered: false, versionNumber: undefined })]);
     const result = await evaluateGate({ source, candidates: [{ flowName: 'X' }] });
-    expect(result.flows[0].reason).toBe('No Apex test runs version ? of this Flow.');
+    expect(result.flows[0].reason).toBe('No Apex test runs this Flow.');
   });
 });
 

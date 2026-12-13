@@ -1,0 +1,47 @@
+{
+  "status": 0,
+  "result": {
+    "checkOnly": false,
+    "done": true,
+    "id": "0Af000000000001AAA",
+    "numberTestsCompleted": 1,
+    "status": "Succeeded",
+    "success": true,
+    "details": {
+      "runTestResult": {
+        "numTestsRun": 1,
+        "codeCoverageWarnings": [],
+        "flowCoverageWarnings": [],
+        "flowCoverage": [
+          {
+            "elementsNotCovered": ["set_other_description"],
+            "flowId": "301000000000001",
+            "flowName": "Flowcov_Account_Partial",
+            "flowNamespace": null,
+            "numElements": 3,
+            "numElementsNotCovered": 1,
+            "processType": "AutoLaunchedFlow"
+          },
+          {
+            "elementsNotCovered": ["set_case_description"],
+            "flowId": "301000000000002",
+            "flowName": "Flowcov_Case_Untested",
+            "flowNamespace": null,
+            "numElements": 1,
+            "numElementsNotCovered": 1,
+            "processType": "AutoLaunchedFlow"
+          },
+          {
+            "flowId": "301000000000003",
+            "flowName": "Flowcov_Contact_Full",
+            "flowNamespace": null,
+            "numElements": 1,
+            "numElementsNotCovered": 0,
+            "processType": "AutoLaunchedFlow",
+            "elementsNotCovered": []
+          }
+        ]
+      }
+    }
+  }
+}

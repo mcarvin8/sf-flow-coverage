@@ -135,6 +135,12 @@ The CI example posts the gate's whole report, diagrams included, as one pull req
 
 Done: `npm run test:nuts:org` (`test/org-nuts`, its own Vitest config, left out of `npm run test:nuts` and the smoke test) creates a one-day scratch org from a Dev Hub, deploys `test/fixtures/org-project` (one Flow an Apex test covers in full, one in part, one not at all), runs that test with `--code-coverage`, checks `readiness`, `gate` (results, exit code, and the coverage diagram in JSON and Markdown), and `transform`, and deletes the org. The **Org NUTs** workflow runs it in one Linux job, weekly, by hand, and on pull requests labeled `org-nuts` (not Dependabot or forks), with the Dev Hub's auth URL in `TESTKIT_AUTH_URL`. Release pull requests get the label by hand, since release-please's token doesn't start workflows. Possible next steps: a Flow covered only on a latest inactive version, and `gate --from` with a git history in the fixture.
 
+### 40. Coverage from a deployment result
+
+A deployment that runs Apex tests doesn't save Flow coverage to FlowTestCoverage, but its result has it: `details.runTestResult.flowCoverage` lists every active Flow with its element count and the elements no test in that deployment ran, and `flowCoverageWarnings` has Salesforce's own warnings. `sf project deploy` prints neither.
+
+Done: `gate` and `transform` take `--deploy-result <file>`, the `--json` output of `sf project deploy start` (or `validate`, `report`, `resume`, `quick`), and read coverage from it with no org login (`DeployResultCoverageSource`). With `--target-org` too, the gate still compares content and draws diagrams from the org. The result doesn't name the tests that ran each Flow or the version number. Open questions: how production enforces deploy-as-active during a deployment (Developer Edition, sandboxes, and scratch orgs don't enforce it, so only a check-only deployment to production can show what `flowCoverageWarnings` says), and whether `readiness` and `snapshot` should read deployment results too.
+
 ## Flow coverage ledger
 
 An append-only history of what each org runs, kept in the customer's own repository: Salesforce deletes a Flow version's coverage when the Flow is saved, so it keeps no history. Every report reads the ledger; build them in this order.
