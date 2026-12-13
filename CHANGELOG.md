@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.16.0](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.15.1...v0.16.0) (2026-12-13)
+
+
+### Features
+
+* draw a Flow as one test sees it with testCoverageDiagram ([#109](https://github.com/mcarvin8/sf-flow-coverage/issues/109)) ([12823e1](https://github.com/mcarvin8/sf-flow-coverage/commit/12823e1841700b47970fb2f0092a41e824162b44))
+* read Flow coverage from deployment results with --deploy-result ([#105](https://github.com/mcarvin8/sf-flow-coverage/issues/105)) ([8fc2b99](https://github.com/mcarvin8/sf-flow-coverage/commit/8fc2b99600726d34c6b51061e3d16e0fd00e181d))
+* read the Flows each Apex test method runs with getTestMethodCoverage ([#108](https://github.com/mcarvin8/sf-flow-coverage/issues/108)) ([fdc53d5](https://github.com/mcarvin8/sf-flow-coverage/commit/fdc53d512f5fa1a9fb5d16906a604911f0df04cb))
+* **snapshot:** record who activated each Flow version, from the Setup Audit Trail ([#107](https://github.com/mcarvin8/sf-flow-coverage/issues/107)) ([4997e0f](https://github.com/mcarvin8/sf-flow-coverage/commit/4997e0fd5ad2cd46ce5ecd37646d7d9320ec0756))
+
 ## [0.15.1](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.15.0...v0.15.1) (2026-12-13)
 
 
