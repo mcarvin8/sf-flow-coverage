@@ -1,6 +1,6 @@
 {
   "name": "sf-flow-coverage",
-  "description": "Get your Salesforce org ready to deploy Flows as active: find uncovered Flows, gate coverage per Flow in pull requests, and scaffold Apex tests.",
+  "description": "Flow test coverage for Salesforce: get ready to deploy Flows as active, gate coverage per Flow in pull requests, and keep a coverage history with alerts, drift from git, and a dashboard.",
   "version": "0.15.0",
   "dependencies": {
     "@oclif/core": "5.1.12",
@@ -69,7 +69,7 @@
     ],
     "topics": {
       "flowcov": {
-        "description": "Measure, gate, and scaffold Apex test coverage for Salesforce Flows."
+        "description": "Measure, gate, and track Apex test coverage of Salesforce Flows over time."
       }
     },
     "flexibleTaxonomy": true

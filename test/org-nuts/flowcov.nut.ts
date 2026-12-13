@@ -1,12 +1,13 @@
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execCmd, TestSession } from '@salesforce/cli-plugins-testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { fingerprintHashFromXml, type LedgerSnapshot } from '../../src/core/ledger.js';
 import type { GateResult, ReadinessResult, TransformResult } from '../../src/core/types.js';
 
 /**
- * Runs readiness, gate, and transform against a scratch org with known Flow coverage. Needs a Dev
+ * Runs readiness, gate, transform, and snapshot against a scratch org with known Flow coverage. Needs a Dev
  * Hub's auth URL in TESTKIT_AUTH_URL. Locally, set it from
  * `sf org auth show-sfdx-auth-url --target-org <dev hub> --json` (`result.sfdxAuthUrl`): testkit's
  * TESTKIT_HUB_USERNAME shortcut reads `sf org display --verbose`, which newer CLIs redact.
@@ -21,6 +22,11 @@ const PARTIAL = 'Flowcov_Account_Partial';
 const FULL = 'Flowcov_Contact_Full';
 const UNTESTED = 'Flowcov_Case_Untested';
 const FLOWS = [PARTIAL, FULL, UNTESTED];
+/**
+ * Scratch orgs name their admin user "User User", and the scratch org definition can't change it, so
+ * the setup renames the admin to a name the snapshot test can look for.
+ */
+const ADMIN = { first: 'Flowcov', last: 'CI' };
 
 describe('flowcov commands against a scratch org', () => {
   let session: TestSession;
@@ -34,6 +40,10 @@ describe('flowcov commands against a scratch org', () => {
       scratchOrgs: [{ config: 'config/project-scratch-def.json', setDefault: true, duration: 1 }],
     });
     username = [...session.orgs.values()][0]?.username as string;
+    execCmd(
+      `data update record --sobject User --where "Username='${username}'" --values "FirstName=${ADMIN.first} LastName=${ADMIN.last}" --json`,
+      { ensureExitCode: 0, cli: 'sf' },
+    );
     execCmd('project deploy start --source-dir force-app --wait 30 --json', { ensureExitCode: 0, cli: 'sf' });
     // --code-coverage is what makes Salesforce record Flow coverage.
     execCmd('apex run test --class-names FlowcovFixtureTest --code-coverage --wait 30 --json', {
@@ -92,6 +102,24 @@ describe('flowcov commands against a scratch org', () => {
     // In CI, add the report to the job summary, so a change to how diagrams are drawn can be
     // checked by eye as GitHub renders them, from a real org.
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${output}\n`);
+  });
+
+  it('snapshot records who saved each Flow, and content hashes that match the source files', () => {
+    const ledgerDir = join(session.project.dir, 'flow-ledger');
+    const result = execCmd<LedgerSnapshot & { file: string }>(
+      `flowcov snapshot --target-org ${username} --ledger-dir ${ledgerDir} --project-dir ${session.project.dir} --trigger ci --json`,
+      { ensureExitCode: 0 },
+    ).jsonOutput?.result;
+
+    expect(result?.summary).toMatchObject({ countedFlows: 3, coveredFlows: 2, coveragePercent: 66.7, screenFlows: 0 });
+    expect(readdirSync(join(ledgerDir, result?.org.orgId as string))).toHaveLength(1);
+    const flowsDir = join(session.project.dir, 'force-app', 'main', 'default', 'flows');
+    for (const flow of result?.flows ?? []) {
+      // The name is read when the snapshot is taken, so it shows the renamed admin who deployed them.
+      expect([flow.flowName, flow.lastModifiedBy]).toEqual([flow.flowName, `${ADMIN.first} ${ADMIN.last}`]);
+      const source = readFileSync(join(flowsDir, `${flow.flowName}.flow-meta.xml`), 'utf8');
+      expect([flow.flowName, flow.fingerprintHash]).toEqual([flow.flowName, fingerprintHashFromXml(source)]);
+    }
   });
 
   it('transform writes element coverage for each Flow file', () => {
