@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.1](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.15.0...v0.15.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* measure coverage as Salesforce does and alert on untested new versions ([#103](https://github.com/mcarvin8/sf-flow-coverage/issues/103)) ([2a65ea6](https://github.com/mcarvin8/sf-flow-coverage/commit/2a65ea6192de8fb2254cf200b71603cd85aa9acb))
+
 ## [0.15.0](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.14.0...v0.15.0) (2026-12-13)
 
 
