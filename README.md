@@ -36,6 +36,7 @@ It all runs from the Salesforce CLI and in CI. The history lives in your reposit
   - [Pull request gate](#pull-request-gate)
   - [Track coverage over time](#track-coverage-over-time)
   - [Coverage reports](#coverage-reports)
+  - [VS Code extension](#vs-code-extension)
   - [CLI Command Reference](#cli-command-reference)
   - [AI coding agent skill](#ai-coding-agent-skill)
   - [Programmatic API](#programmatic-api)
@@ -274,6 +275,16 @@ sonar.coverageReportPaths=coverage/apex-coverage-sonar.xml,coverage/flow-coverag
 ```
 
 Codecov, GitLab, and Azure DevOps take several Cobertura or lcov files in the same way.
+
+## VS Code extension
+
+[SF Flow Coverage for VS Code](https://marketplace.visualstudio.com/items?itemName=mcarvin8.sf-flow-coverage-vscode) shows this plugin's coverage beside the Apex tests you're writing:
+
+- Above each `@IsTest` method, the Flows it runs and how many of their elements.
+- A Flow's diagram beside the test, with each element marked as run by this test, only by other tests, or by none.
+- A sidebar with the org's readiness to deploy Flows as active and its Flows grouped by coverage.
+
+It reads the same coverage as `sf flowcov readiness` through this package, so the numbers match. It needs the Salesforce CLI signed in to the org, not this plugin. Install it from the Extensions view by searching for **SF Flow Coverage**.
 
 ## CLI Command Reference
 
