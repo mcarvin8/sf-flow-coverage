@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execCmd, TestSession } from '@salesforce/cli-plugins-testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -135,5 +135,30 @@ describe('flowcov commands against a scratch org', () => {
     const lcov = join(outputDir, 'flow-coverage.info');
     expect(existsSync(lcov)).toBe(true);
     expect(readFileSync(lcov, 'utf8')).toContain(`${PARTIAL}.flow-meta.xml`);
+  });
+
+  // Last, because it changes the org: it saves a new version of the fully covered Flow.
+  it("a deploy that runs Apex tests doesn't record Flow coverage", () => {
+    // The ledger CI example runs `sf apex run test --code-coverage` before a snapshot after a deploy because of
+    // this. If Salesforce starts recording coverage in deploys, this fails, and that step can go.
+    const file = join(session.project.dir, 'force-app', 'main', 'default', 'flows', `${FULL}.flow-meta.xml`);
+    const source = readFileSync(file, 'utf8');
+    const changed = source.replace(
+      '<description>Covered in full by the Apex test.</description>',
+      '<description>Covered in full by the Apex test, then saved again.</description>',
+    );
+    expect(changed).not.toBe(source);
+    writeFileSync(file, changed);
+    execCmd(
+      `project deploy start --source-dir ${file} --test-level RunSpecifiedTests --tests FlowcovFixtureTest --wait 30 --json`,
+      { ensureExitCode: 0, cli: 'sf' },
+    );
+
+    const result = execCmd<ReadinessResult>(
+      `flowcov readiness --target-org ${username} --project-dir ${session.project.dir} --json`,
+      { ensureExitCode: 0 },
+    ).jsonOutput?.result;
+    // The deploy ran FlowcovFixtureTest, which runs the Flow in full, yet its new version has no coverage.
+    expect(result?.flows.find((f) => f.flowName === FULL)).toMatchObject({ covered: false });
   });
 });

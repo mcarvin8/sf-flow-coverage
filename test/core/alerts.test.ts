@@ -19,6 +19,13 @@ const UNTESTED: LedgerEvent = { kind: 'flow-activated', flowName: 'C', versionNu
 const TESTED: LedgerEvent = { kind: 'flow-activated', flowName: 'D', versionNumber: 1 };
 const VERSION: LedgerEvent = { kind: 'version-changed', flowName: 'A', fromVersion: 1, toVersion: 2 };
 const GONE: LedgerEvent = { kind: 'flow-deactivated', flowName: 'E', versionNumber: 3 };
+const UNTESTED_VERSION: LedgerEvent = {
+  kind: 'version-changed',
+  flowName: 'F',
+  fromVersion: 4,
+  toVersion: 5,
+  untested: true,
+};
 
 describe('matchAlerts', () => {
   const all = diff([DROP, VERSION, LOST, GAINED, UNTESTED, TESTED, GONE]);
@@ -38,6 +45,12 @@ describe('matchAlerts', () => {
   it('alerts on activations only of untested counted Flows for untested-activation, and on every one for flow-activated', () => {
     expect(matchAlerts(all, ['untested-activation'])).toEqual([{ alert: 'untested-activation', event: UNTESTED }]);
     expect(matchAlerts(all, ['flow-activated']).map((a) => a.event)).toEqual([UNTESTED, TESTED]);
+  });
+
+  it('alerts on an untested new version of a Flow for untested-activation, not on a tested one', () => {
+    expect(matchAlerts(diff([VERSION, UNTESTED_VERSION]), ['untested-activation'])).toEqual([
+      { alert: 'untested-activation', event: UNTESTED_VERSION },
+    ]);
   });
 
   it('matches every change of a kind for version-changed and flow-deactivated', () => {

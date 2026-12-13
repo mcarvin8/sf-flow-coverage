@@ -8,7 +8,7 @@ Writes a single self-contained page, `index.html` in --output-dir, from every or
 
 When --project-dir has Flow files, each org's latest snapshot is also compared with them, as `sf flowcov drift` does, and the page shows which Flows differ from source. Pass --no-drift to leave that out, for example when the ledger holds orgs that aren't deployed from this project.
 
-The page loads nothing from elsewhere, so it can be published as it is, such as with GitHub Pages from the workflow that takes snapshots, or opened from disk. It reads only the ledger and the project's files, so it needs no org login.
+The page loads nothing from elsewhere, so it can be opened from disk or kept as a CI build artifact. GitHub Pages sites are public, even from a private repository, unless your GitHub plan offers private Pages: the dashboard names every Flow and who last saved it. Coverage is the percentage Salesforce checks for deploy-as-active, which counts the latest inactive versions that have a test. It reads only the ledger and the project's files, so it needs no org login.
 
 # examples
 
@@ -16,7 +16,7 @@ The page loads nothing from elsewhere, so it can be published as it is, such as 
 
   <%= config.bin %> <%= command.id %>
 
-- Build it into a folder GitHub Pages publishes, without comparing with source:
+- Build it into ./site, without comparing with source:
 
   <%= config.bin %> <%= command.id %> --output-dir site --no-drift
 

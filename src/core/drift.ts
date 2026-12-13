@@ -150,13 +150,21 @@ export function driftFromSource(
     // A Draft or Obsolete file isn't expected to be active.
     if (!inOrg.has(flowName) && file.active) flows.push({ flowName, path: file.path, status: 'only-in-source' });
   }
+  const notes = [...warnings];
+  const taken = snapshot.git?.commit;
+  if (taken && against.commit && taken !== against.commit) {
+    // Not a match on hashes of the same commit, so source changes since the snapshot show as drift too.
+    notes.push(
+      `The snapshot was taken at commit ${taken.slice(0, 7)}, but the source is at ${against.commit.slice(0, 7)}. Flows changed between them show as drift until the org is deployed and snapshotted again.`,
+    );
+  }
   const unhashed = flows.filter((f) => f.status === 'unknown').length;
   if (unhashed > 0) {
-    warnings.push(
+    notes.push(
       `${unhashed} Flow(s) couldn't be compared: the snapshot has no content hashes (taken with --no-fingerprints).`,
     );
   }
-  return result(snapshot, against, flows, warnings);
+  return result(snapshot, against, flows, notes);
 }
 
 /** Compares the latest snapshots of two orgs: do they run the same Flows? */
@@ -267,7 +275,7 @@ export function driftRows(drift: DriftResult): Array<Record<string, string>> {
     }));
 }
 
-const cell = (value: string): string => value.replace(/\r?\n/g, ' ').replace(/\|/g, '\|');
+const cell = (value: string): string => value.replace(/\r?\n/g, ' ').replace(/\|/g, '\\|');
 const code = (text: string): string => `\`${text.replace(/`/g, "'")}\``;
 
 /** The drift report as Markdown, for a pull request comment or a GitHub job summary. */

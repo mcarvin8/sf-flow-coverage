@@ -1,5 +1,5 @@
 import type { Alert } from './alerts.js';
-import type { LedgerSnapshot } from './ledger.js';
+import { type LedgerSnapshot, salesforceCoveragePercent } from './ledger.js';
 import type { LedgerDiff, LedgerEvent } from './ledgerDiff.js';
 
 /** How a Flow's name is shown: inline code in Markdown, as is in the terminal. */
@@ -34,7 +34,8 @@ export function describeLedgerEvent(event: LedgerEvent, name: NameStyle = plain)
       return `${name(event.flowName)} is no longer active (it was ${version(event.versionNumber)}).`;
     case 'version-changed': {
       const same = event.contentChanged === false ? ', with the same content' : '';
-      return `${name(event.flowName)} changed from ${version(event.fromVersion)} to ${version(event.toVersion)}${same}${savedBy(event)}.`;
+      const untested = event.untested ? ', with no Apex test running it' : '';
+      return `${name(event.flowName)} changed from ${version(event.fromVersion)} to ${version(event.toVersion)}${same}${untested}${savedBy(event)}.`;
     }
     case 'coverage-lost':
       return event.versionChanged
@@ -56,8 +57,8 @@ function context(diff: LedgerDiff, name: NameStyle): string {
 function overview(snapshots: LedgerSnapshot[]): string {
   const first = snapshots[0];
   const last = snapshots[snapshots.length - 1];
-  const from = first.summary.coveragePercent;
-  const to = last.summary.coveragePercent;
+  const from = salesforceCoveragePercent(first.summary);
+  const to = salesforceCoveragePercent(last.summary);
   const coverage = from === to ? `stayed at ${to}%` : `went from ${from}% to ${to}%`;
   return `${snapshots.length} snapshots from ${formatSnapshotTime(first.takenAt)} to ${formatSnapshotTime(last.takenAt)}. Org-wide Flow coverage ${coverage}.`;
 }

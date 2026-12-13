@@ -25,6 +25,9 @@ describe('describeLedgerEvent', () => {
       'New was activated as version 1 (saved by Ada on 2026-12-13).',
     );
     expect(describeLedgerEvent({ kind: 'flow-activated', flowName: 'New' })).toBe('New was activated as version ?.');
+    expect(
+      describeLedgerEvent({ kind: 'version-changed', flowName: 'Alpha', fromVersion: 4, toVersion: 5, untested: true }),
+    ).toBe('Alpha changed from version 4 to version 5, with no Apex test running it.');
     expect(describeLedgerEvent({ kind: 'flow-activated', flowName: 'New', versionNumber: 1, untested: true })).toBe(
       'New was activated as version 1, with no Apex test running it.',
     );
@@ -105,7 +108,7 @@ describe('history output on a real ledger', () => {
     ]);
     expect(historyMarkdown([first, again], diffs)).toContain('No changes between snapshots.\n');
 
-    const changed = diffLedger([first, { ...again, summary: { ...first.summary, coveragePercent: 70 } }]);
+    const changed = diffLedger([first, { ...again, summary: { ...first.summary, coveredFlows: 3 } }]);
     expect(historyLines([first, again], changed)[2]).toBe('2026-12-14 00:00:00 UTC (scheduled)');
   });
 });

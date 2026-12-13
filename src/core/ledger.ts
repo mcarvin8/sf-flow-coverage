@@ -131,6 +131,18 @@ export function fingerprintHashFromXml(xml: string): string {
 
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 
+/**
+ * Coverage as Salesforce calculates it for deploy-as-active, 0-100, one decimal place: covered
+ * active Flows plus latest inactive versions with a test, over counted active Flows plus those
+ * inactive versions. 100 when there is nothing to cover, as `readiness` reports it. Snapshots
+ * without `coveredInactiveVersions` count none.
+ */
+export function salesforceCoveragePercent(summary: LedgerSummary): number {
+  const inactive = summary.coveredInactiveVersions ?? 0;
+  const counted = summary.countedFlows + inactive;
+  return counted === 0 ? 100 : round1(((summary.coveredFlows + inactive) / counted) * 100);
+}
+
 /** Reads the org's active Flows, their coverage, and (optionally) their content hashes into one snapshot. */
 export async function buildSnapshot(options: SnapshotOptions): Promise<LedgerSnapshot> {
   const { source } = options;

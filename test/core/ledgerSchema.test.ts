@@ -9,6 +9,7 @@ import {
   LEDGER_SCHEMA_VERSION,
   type LedgerSnapshot,
   SNAPSHOT_TRIGGERS,
+  salesforceCoveragePercent,
 } from '../../src/core/ledger.js';
 import { coverage, fakeSource } from '../helpers.js';
 
@@ -96,5 +97,17 @@ describe('fingerprintHashFromXml', () => {
       expect([flow.flowName, fingerprintHashFromXml(xml)]).toEqual([flow.flowName, flow.fingerprintHash]);
     }
     expect(() => fingerprintHashFromXml('<NotAFlow/>')).toThrow(/Not a Flow metadata file/);
+  });
+});
+
+describe('salesforceCoveragePercent', () => {
+  it('counts covered inactive versions on both sides, as Salesforce and readiness do', () => {
+    const summary = { countedFlows: 4, coveredFlows: 2, coveragePercent: 50, screenFlows: 0 };
+    expect(salesforceCoveragePercent(summary)).toBe(50);
+    expect(salesforceCoveragePercent({ ...summary, coveredInactiveVersions: 2 })).toBe(66.7);
+    // Nothing to cover: nothing blocks deploy-as-active, as readiness reports it.
+    expect(salesforceCoveragePercent({ countedFlows: 0, coveredFlows: 0, coveragePercent: 0, screenFlows: 0 })).toBe(
+      100,
+    );
   });
 });

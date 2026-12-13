@@ -61,8 +61,13 @@ describe('flowcov history', { timeout: 30_000 }, () => {
       expect.stringContaining('coverage-lost: Flowcov_Contact_Full lost its coverage'),
     ]);
 
+    // The hotfix activated an untested version 2: that alerts too.
     process.exitCode = undefined;
-    const quiet = await FlowcovHistory.run(['--ledger-dir', LEDGER, '--fail-on', 'untested-activation']);
+    const untested = await FlowcovHistory.run(['--ledger-dir', LEDGER, '--fail-on', 'untested-activation']);
+    expect(untested.alerts.map((a) => [a.alert, a.event.kind])).toEqual([['untested-activation', 'version-changed']]);
+
+    process.exitCode = undefined;
+    const quiet = await FlowcovHistory.run(['--ledger-dir', LEDGER, '--fail-on', 'flow-deactivated']);
     expect(quiet.alerts).toEqual([]);
     expect(process.exitCode).toBeUndefined();
 
