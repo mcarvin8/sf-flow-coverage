@@ -62,7 +62,14 @@ describe('ledger snapshot schema', () => {
             { lastModifiedDate: '2026-12-13T00:42:36.000+0000', lastModifiedBy: 'Ada' },
           ]),
         ),
+      activations: new Map([
+        [
+          'Covered#1',
+          { activatedAt: '2026-12-13T00:42:37.000Z', activatedBy: 'Ada', activatedByDelegate: 'ops@example.com' },
+        ],
+      ]),
     });
+    expect(snapshot.flows.find((f) => f.flowName === 'Covered')).toMatchObject({ activatedBy: 'Ada' });
     expect(errors(snapshot)).toEqual([]);
     // Readers must ignore properties they don't know.
     expect(errors({ ...snapshot, addedLater: true })).toEqual([]);

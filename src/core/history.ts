@@ -13,8 +13,31 @@ export function formatSnapshotTime(takenAt: string): string {
   return `${takenAt.slice(0, 10)} ${takenAt.slice(11, 19)} UTC`;
 }
 
-/** ` (saved by Ada on 2026-12-13)`, or as much of it as the snapshot recorded. */
-function savedBy(event: { lastModifiedBy?: string; lastModifiedDate?: string }): string {
+type WhoChanged = {
+  lastModifiedBy?: string;
+  lastModifiedDate?: string;
+  activatedBy?: string;
+  activatedAt?: string;
+  activatedByDelegate?: string;
+};
+
+/**
+ * ` by Ada at 2026-12-13 01:52:15 UTC`, with who was logged in as Ada if someone was, or as much of
+ * it as the snapshot recorded from the Setup Audit Trail. Empty without an activation time.
+ */
+function activatedBy(event: WhoChanged): string {
+  if (!event.activatedAt) return '';
+  const by = event.activatedBy ? ` by ${event.activatedBy}` : '';
+  const delegate = event.activatedByDelegate ? ` (${event.activatedByDelegate} logged in as them)` : '';
+  return `${by}${delegate} at ${formatSnapshotTime(event.activatedAt)}`;
+}
+
+/**
+ * ` (saved by Ada on 2026-12-13)`, or as much of it as the snapshot recorded. Left out when the
+ * activation already names the same person.
+ */
+function savedBy(event: WhoChanged): string {
+  if (event.activatedAt && event.activatedBy && event.activatedBy === event.lastModifiedBy) return '';
   const by = event.lastModifiedBy ? `by ${event.lastModifiedBy}` : '';
   const on = event.lastModifiedDate ? `on ${event.lastModifiedDate.slice(0, 10)}` : '';
   const parts = [by, on].filter(Boolean).join(' ');
@@ -29,13 +52,14 @@ export function describeLedgerEvent(event: LedgerEvent, name: NameStyle = plain)
     case 'coverage-percent-changed':
       return `Org-wide Flow coverage went from ${event.from}% to ${event.to}%.`;
     case 'flow-activated':
-      return `${name(event.flowName)} was activated as ${version(event.versionNumber)}${event.untested ? ', with no Apex test running it' : ''}${savedBy(event)}.`;
+      return `${name(event.flowName)} was activated as ${version(event.versionNumber)}${activatedBy(event)}${event.untested ? ', with no Apex test running it' : ''}${savedBy(event)}.`;
     case 'flow-deactivated':
       return `${name(event.flowName)} is no longer active (it was ${version(event.versionNumber)}).`;
     case 'version-changed': {
       const same = event.contentChanged === false ? ', with the same content' : '';
       const untested = event.untested ? ', with no Apex test running it' : '';
-      return `${name(event.flowName)} changed from ${version(event.fromVersion)} to ${version(event.toVersion)}${same}${untested}${savedBy(event)}.`;
+      const activated = event.activatedAt ? `, activated${activatedBy(event)}` : '';
+      return `${name(event.flowName)} changed from ${version(event.fromVersion)} to ${version(event.toVersion)}${activated}${same}${untested}${savedBy(event)}.`;
     }
     case 'coverage-lost':
       return event.versionChanged

@@ -25,6 +25,14 @@ const html = (text: string): string =>
 
 const pct = (value: number): string => `${Math.round(value * 10) / 10}%`;
 
+/** `Ada, 2026-12-13` for who last activated a Flow version and when, from the Setup Audit Trail. */
+function activated(flow: LedgerFlow): string {
+  if (!flow.activatedAt) return '';
+  const by = flow.activatedBy ?? '';
+  const delegate = flow.activatedByDelegate ? ` (${flow.activatedByDelegate} logged in as them)` : '';
+  return [`${by}${delegate}`.trim(), flow.activatedAt.slice(0, 10)].filter(Boolean).join(', ');
+}
+
 /** Covered of counted Flows as Salesforce counts them: latest inactive versions with a test count on both sides. */
 function coveredOf(snapshot: LedgerSnapshot): string {
   const inactive = snapshot.summary.coveredInactiveVersions ?? 0;
@@ -195,10 +203,10 @@ function flowTable(org: DashboardOrg): string {
   const rows = flows
     .map(
       (f) =>
-        `<tr><td><code>${html(f.flowName)}</code></td><td>${coverageStatus(f)}</td><td class="num">${f.elementsTotal ? `${f.elementsCovered} of ${f.elementsTotal}` : ''}</td><td class="num">${f.versionNumber ?? ''}</td><td>${html(f.lastModifiedBy ?? '')}</td><td>${html(f.lastModifiedDate?.slice(0, 10) ?? '')}</td>${org.drift ? `<td>${driftLabel(f.flowName)}</td>` : ''}</tr>`,
+        `<tr><td><code>${html(f.flowName)}</code></td><td>${coverageStatus(f)}</td><td class="num">${f.elementsTotal ? `${f.elementsCovered} of ${f.elementsTotal}` : ''}</td><td class="num">${f.versionNumber ?? ''}</td><td>${html(f.lastModifiedBy ?? '')}</td><td>${html(f.lastModifiedDate?.slice(0, 10) ?? '')}</td><td>${html(activated(f))}</td>${org.drift ? `<td>${driftLabel(f.flowName)}</td>` : ''}</tr>`,
     )
     .join('');
-  return `<table><thead><tr><th>Flow</th><th>Coverage</th><th class="num">Elements run</th><th class="num">Version</th><th>Last saved by</th><th>Last saved</th>${org.drift ? '<th>Drift</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table><thead><tr><th>Flow</th><th>Coverage</th><th class="num">Elements run</th><th class="num">Version</th><th>Last saved by</th><th>Last saved</th><th>Activated</th>${org.drift ? '<th>Drift</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function orgSection(org: DashboardOrg, index: number, options: DashboardOptions): string {

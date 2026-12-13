@@ -128,6 +128,18 @@
           "description": "Who last saved this version: a user name, or a user ID when the name can't be read.",
           "type": "string"
         },
+        "activatedAt": {
+          "description": "When this version was last activated, from the org's Setup Audit Trail. Absent when the audit trail wasn't read or no longer has it (Salesforce keeps 180 days).",
+          "type": "string"
+        },
+        "activatedBy": {
+          "description": "Name of the user who last activated this version, as the user was named when the snapshot was taken.",
+          "type": "string"
+        },
+        "activatedByDelegate": {
+          "description": "Username of the person logged in as activatedBy (\"login as\") when they activated the version.",
+          "type": "string"
+        },
         "fingerprintHash": {
           "description": "SHA-256 of the version's content fingerprint, the same for the org's copy and its source .flow-meta.xml file when they match. Absent when the content wasn't read.",
           "type": "string",

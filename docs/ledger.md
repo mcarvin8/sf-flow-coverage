@@ -43,6 +43,7 @@ Each Flow:
 | `elementsCovered`, `elementsTotal`, `elementCoveragePercent`, `coveredElementNames` | Present only for covered versions: Salesforce counts a version's elements only once a test runs it. |
 | `tests[]` | The Apex test methods that ran it (`className`, `methodName`), sorted. |
 | `lastModifiedDate`, `lastModifiedBy` | When and by whom the version was last saved: a user name, or a user ID when the name can't be read. |
+| `activatedAt`, `activatedBy`, `activatedByDelegate` | When and by whom the version was last activated, from the Setup Audit Trail: the user's name when the snapshot was taken, and the username of anyone logged in as them. Absent when the audit trail wasn't read, or no longer has the activation (Salesforce keeps 180 days). |
 | `fingerprintHash` | SHA-256 of the version's content fingerprint. Absent when the snapshot was taken with `--no-fingerprints`. |
 
 ### The content hash

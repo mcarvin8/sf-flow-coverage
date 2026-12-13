@@ -195,6 +195,7 @@ Salesforce keeps no history of Flow coverage: it deletes a Flow version's covera
 - every active Flow version, including screen Flows, and whether it counts toward the deploy-as-active requirement
 - its Apex test coverage, the elements tests ran, and the test methods that run it
 - when, and by whom, it was last saved
+- when, and by whom, it was activated, from the Setup Audit Trail
 - a hash of its content
 - the org-wide coverage, what started the run (`--trigger manual|ci|scheduled`), and the commit checked out in `--project-dir`
 
@@ -206,9 +207,11 @@ git add flow-ledger && git commit -m "chore: snapshot prod Flow coverage"
 
 Snapshots are never overwritten, and Flows are sorted by name, so successive snapshots diff cleanly. The content hash is computed the same way from a source `.flow-meta.xml` file, so a Flow whose hash matches its source file is running what's in git. Element counts are recorded only for Flows a test runs, since Salesforce counts a version's elements only once a test runs it. Reading each Flow's content for its hash takes one Tooling API query per Flow; `--no-fingerprints` skips it.
 
+Who activated a version, and when, comes from the org's Setup Audit Trail. It records a Flow activated by hand in Setup as well as one a deployment activated, so the history can show a change made in production outside CI: the name is a person rather than your integration user. Salesforce keeps 180 days of audit trail, and reading it needs the View Setup and Configuration permission; without it, the snapshot is saved without activations and warns. The name recorded is the user's name when the snapshot was taken, and when an admin was logged in as that user, their username too. `--no-activations` skips it.
+
 ### History and alerts
 
-`sf flowcov history` lists what changed between each snapshot and the one before it, newest first: org-wide coverage going up or down, Flows activated or no longer active, a Flow's active version changing (who saved it, and whether its content changed), coverage lost (including coverage Salesforce deleted because a Flow was saved), coverage gained, and tests running more or fewer of a Flow's elements.
+`sf flowcov history` lists what changed between each snapshot and the one before it, newest first: org-wide coverage going up or down, Flows activated or no longer active, a Flow's active version changing (who activated it and when, who saved it, and whether its content changed), coverage lost (including coverage Salesforce deleted because a Flow was saved), coverage gained, and tests running more or fewer of a Flow's elements.
 
 ```bash
 sf flowcov history                                              # the ledger's only org
@@ -831,7 +834,7 @@ Save a snapshot of the org's active Flows and their coverage to a ledger folder 
 ```
 USAGE
   $ sf flowcov snapshot -o <value> [--json] [--flags-dir <value>] [--api-version <value>] [-l <value>] [-d <value>]
-    [--trigger manual|ci|scheduled] [--fingerprints]
+    [--trigger manual|ci|scheduled] [--fingerprints] [--activations]
 
 FLAGS
   -d, --project-dir=<value>  [default: .] Git repository whose checked-out commit is recorded in the snapshot.
@@ -839,6 +842,7 @@ FLAGS
                              org ID.
   -o, --target-org=<value>   (required) Username or alias of the target org. Not required if the `target-org`
                              configuration variable is already set.
+      --[no-]activations     Read who activated each Flow version, and when, from the Setup Audit Trail.
       --api-version=<value>  Override the api version used for api requests made by this command
       --[no-]fingerprints    Read each Flow's content to record its hash. Takes one Tooling API query per Flow.
       --trigger=<option>     [default: manual] What started this snapshot: a person (manual), a deploy pipeline (ci), or
@@ -854,9 +858,9 @@ DESCRIPTION
 
   Writes one JSON file per run to `<ledger-dir>/<org ID>/<time>.json`, recording what the org runs right now: every
   active Flow version, whether it counts toward the deploy-as-active requirement, its Apex test coverage and the tests
-  that run it, when and by whom it was last saved, and a hash of its content. Active screen Flows are recorded too,
-  without coverage, since Apex tests can't run them. Each snapshot also records the org-wide coverage, what started it
-  (--trigger), and the commit checked out in --project-dir.
+  that run it, when and by whom it was last saved, when and by whom it was activated, and a hash of its content. Active
+  screen Flows are recorded too, without coverage, since Apex tests can't run them. Each snapshot also records the
+  org-wide coverage, what started it (--trigger), and the commit checked out in --project-dir.
 
   Snapshots are never overwritten. Commit the ledger folder to git, for example from a CI job after each deploy and on a
   nightly schedule, and the history shows what Salesforce doesn't keep: coverage over time, coverage lost when a Flow is
@@ -868,6 +872,12 @@ DESCRIPTION
   --test-level RunLocalTests --code-coverage --wait 60`). Plain `sf apex run test` and deployments record none, even
   deployments that run Apex tests. Reading each Flow's content for its hash takes one Tooling API query per Flow; pass
   --no-fingerprints to skip it.
+
+  Who activated each version, and when, comes from the org's Setup Audit Trail, which shows a change made by hand in
+  Setup as well as one made by a deployment. Salesforce keeps 180 days of it, so a version activated earlier has none,
+  and reading it needs the View Setup and Configuration permission. Without that permission, the snapshot is saved
+  without activations and a warning says why. The name recorded is the user's name when the snapshot was taken. When an
+  admin was logged in as another user, the admin's username is recorded too. Pass --no-activations to skip reading it.
 
 EXAMPLES
   Save a snapshot of the default org to ./flow-ledger:
