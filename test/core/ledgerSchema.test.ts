@@ -106,8 +106,6 @@ describe('salesforceCoveragePercent', () => {
     expect(salesforceCoveragePercent(summary)).toBe(50);
     expect(salesforceCoveragePercent({ ...summary, coveredInactiveVersions: 2 })).toBe(66.7);
     // Nothing to cover: nothing blocks deploy-as-active, as readiness reports it.
-    expect(salesforceCoveragePercent({ countedFlows: 0, coveredFlows: 0, coveragePercent: 0, screenFlows: 0 })).toBe(
-      100,
-    );
+    expect(salesforceCoveragePercent({ countedFlows: 0, coveredFlows: 0 })).toBe(100);
   });
 });

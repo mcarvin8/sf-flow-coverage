@@ -137,7 +137,9 @@ const round1 = (value: number): number => Math.round(value * 10) / 10;
  * inactive versions. 100 when there is nothing to cover, as `readiness` reports it. Snapshots
  * without `coveredInactiveVersions` count none.
  */
-export function salesforceCoveragePercent(summary: LedgerSummary): number {
+export function salesforceCoveragePercent(
+  summary: Pick<LedgerSummary, 'countedFlows' | 'coveredFlows' | 'coveredInactiveVersions'>,
+): number {
   const inactive = summary.coveredInactiveVersions ?? 0;
   const counted = summary.countedFlows + inactive;
   return counted === 0 ? 100 : round1(((summary.coveredFlows + inactive) / counted) * 100);

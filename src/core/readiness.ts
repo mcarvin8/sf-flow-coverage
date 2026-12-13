@@ -3,6 +3,7 @@ import { describeElements, findUncoveredElements } from './elementCoverage.js';
 import { describeApexClasses, describeSubflows, screenFlowCallees, untestedSubflows } from './flowCallees.js';
 import { type DataQuery, type MetadataRead, readDeployAsActive, readIsSandbox } from './flowSettings.js';
 import { DEFAULT_THRESHOLD, isProcessBuilder, SCREEN_FLOW_ADVICE } from './flowTypes.js';
+import { salesforceCoveragePercent } from './ledger.js';
 import type { CoverageSource, ReadinessFlow, ReadinessResult } from './types.js';
 
 export type ReadinessOptions = {
@@ -123,7 +124,12 @@ export async function buildReadinessReport(options: ReadinessOptions): Promise<R
   // part, so the denominator stays the same.
   const covered = coveredFlows + coveredInactiveVersions;
   const counted = totalFlows + coveredInactiveVersions;
-  const salesforceCoveragePercent = counted === 0 ? 100 : Math.round((covered / counted) * 1000) / 10;
+  // The one calculation every report shares, so they all match Salesforce.
+  const salesforcePercent = salesforceCoveragePercent({
+    countedFlows: totalFlows,
+    coveredFlows,
+    coveredInactiveVersions,
+  });
   const flowsNeeded = Math.max(0, Math.ceil((threshold * counted) / 100) - covered);
   const warning = await missingCoverageWarning(options.source, totalFlows > 0 && coveredFlows === 0);
   const screenFlows = ((await options.source.listActiveScreenFlows?.()) ?? [])
@@ -141,7 +147,7 @@ export async function buildReadinessReport(options: ReadinessOptions): Promise<R
     coveredFlows,
     uncoveredFlows: totalFlows - coveredFlows,
     coveragePercent,
-    salesforceCoveragePercent,
+    salesforceCoveragePercent: salesforcePercent,
     coveredInactiveVersions,
     ready: flowsNeeded === 0,
     flowsNeeded,
