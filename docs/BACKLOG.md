@@ -151,6 +151,8 @@ Hash each source `.flow-meta.xml` the same way as the snapshot, and compare with
 
 From consecutive snapshots of one org: when each Flow's active version changed and who saved it, coverage gained or lost per Flow (including coverage lost because a Flow was saved as a new version), and the org-wide percentage over time. Markdown output, like `readiness` and `gate`.
 
+Started: `readSnapshots` reads one org's snapshots (refusing a newer schema version), and `diffSnapshots`/`diffLedger` turn consecutive snapshots into events: org-wide coverage changed, Flow activated or deactivated, active version changed (with who saved it and whether the content changed), coverage lost (and whether a new version caused it), coverage gained, and element coverage changed. Tested on a real six-snapshot ledger in `test/fixtures/ledger`. Remaining: a command that prints the history as Markdown, and alerts built on the same events.
+
 ### 36. Snapshot index and query
 
 A local SQLite or DuckDB index rebuilt from the ledger's JSON files, so reports, a dashboard, and an MCP server can query history without reading every file.

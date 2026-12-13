@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { FlowFingerprint } from './flowFingerprint.js';
@@ -217,6 +217,26 @@ export async function writeSnapshot(ledgerDir: string, snapshot: LedgerSnapshot)
   await mkdir(join(ledgerDir, snapshot.org.orgId), { recursive: true });
   await writeFile(file, `${JSON.stringify(snapshot, null, 2)}\n`, { flag: 'wx' });
   return file;
+}
+
+/**
+ * Reads one org's snapshots from the ledger, oldest first. Throws on a snapshot written with a
+ * newer schema version than this reader understands, rather than misread it.
+ */
+export async function readSnapshots(ledgerDir: string, orgId: string): Promise<LedgerSnapshot[]> {
+  const dir = join(ledgerDir, orgId);
+  const names = (await readdir(dir)).filter((name) => name.endsWith('.json')).sort();
+  const snapshots: LedgerSnapshot[] = [];
+  for (const name of names) {
+    const snapshot = JSON.parse(await readFile(join(dir, name), 'utf8')) as LedgerSnapshot;
+    if (typeof snapshot.schemaVersion !== 'number' || snapshot.schemaVersion > LEDGER_SCHEMA_VERSION) {
+      throw new Error(
+        `${join(dir, name)} has schema version ${String(snapshot.schemaVersion)}, but this version of sf-flow-coverage reads up to ${LEDGER_SCHEMA_VERSION}. Update sf-flow-coverage.`,
+      );
+    }
+    snapshots.push(snapshot);
+  }
+  return snapshots.sort((a, b) => a.takenAt.localeCompare(b.takenAt));
 }
 
 type FlowAuditRecord = {
