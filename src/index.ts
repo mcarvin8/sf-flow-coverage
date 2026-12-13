@@ -10,6 +10,7 @@ export { COUNTED_PROCESS_TYPES, DEFAULT_THRESHOLD, isCountedProcessType } from '
 export { parseFlowXml } from './core/flowXml.js';
 export type { GateCandidate, GateOptions } from './core/gate.js';
 export { collectChangedFlows, evaluateGate } from './core/gate.js';
+export { describeLedgerEvent, historyMarkdown } from './core/history.js';
 export type {
   FlowVersionAudit,
   LedgerFlow,
@@ -23,10 +24,13 @@ export {
   fingerprintHash,
   flowVersionAudit,
   LEDGER_SCHEMA_VERSION,
+  readSnapshots,
   SNAPSHOT_TRIGGERS,
   snapshotPath,
   writeSnapshot,
 } from './core/ledger.js';
+export type { LedgerDiff, LedgerEvent, LedgerEventKind } from './core/ledgerDiff.js';
+export { diffLedger, diffSnapshots } from './core/ledgerDiff.js';
 export type { OutputFormat } from './core/markdown.js';
 export { gateMarkdown, OUTPUT_FORMATS, readinessMarkdown } from './core/markdown.js';
 export { OrgCoverageSource } from './core/orgCoverageSource.js';

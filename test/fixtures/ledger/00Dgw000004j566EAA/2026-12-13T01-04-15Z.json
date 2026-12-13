@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "takenAt": "2026-12-13T01:04:15.408Z",
+  "trigger": "ci",
+  "tool": "sf-flow-coverage@0.14.0",
+  "org": {
+    "orgId": "00Dgw000004j566EAA",
+    "username": "test-zqixhhayx6gr@example.com",
+    "instanceUrl": "https://enterprise-page-9704-dev-ed.scratch.my.salesforce.com",
+    "isSandbox": true
+  },
+  "git": {
+    "commit": "380465330553970af750a23c4abec896dd15a515"
+  },
+  "summary": {
+    "countedFlows": 3,
+    "coveredFlows": 2,
+    "coveragePercent": 66.7,
+    "coveredInactiveVersions": 0,
+    "screenFlows": 0
+  },
+  "flows": [
+    {
+      "flowName": "Flowcov_Account_Partial",
+      "flowVersionId": "301gw00000FFKOEAA5",
+      "versionNumber": 2,
+      "processType": "AutoLaunchedFlow",
+      "counted": true,
+      "covered": true,
+      "elementsCovered": 3,
+      "elementsTotal": 3,
+      "elementCoveragePercent": 100,
+      "coveredElementNames": [
+        "is_banking",
+        "set_banking_description",
+        "set_other_description"
+      ],
+      "tests": [
+        {
+          "className": "FlowcovFixtureTest",
+          "methodName": "runsTheAccountAndContactFlows"
+        },
+        {
+          "className": "FlowcovFixtureTest",
+          "methodName": "runsTheOtherIndustryPath"
+        }
+      ],
+      "lastModifiedDate": "2026-12-13T01:03:31.000+0000",
+      "lastModifiedBy": "User User",
+      "fingerprintHash": "a9b3c5844bfea2d83a04ad1e855df8dc4aa564cbb55ab072849f44921fcbd376"
+    },
+    {
+      "flowName": "Flowcov_Case_Untested",
+      "flowVersionId": "301gw00000FFFIJAA5",
+      "versionNumber": 1,
+      "processType": "AutoLaunchedFlow",
+      "counted": true,
+      "covered": false,
+      "tests": [],
+      "lastModifiedDate": "2026-12-13T00:42:36.000+0000",
+      "lastModifiedBy": "User User",
+      "fingerprintHash": "946c885abb9cfcc92fd4d62194031e8adc44819818ab3086e18ef72d681b85f0"
+    },
+    {
+      "flowName": "Flowcov_Contact_Full",
+      "flowVersionId": "301gw00000FFFIKAA5",
+      "versionNumber": 1,
+      "processType": "AutoLaunchedFlow",
+      "counted": true,
+      "covered": true,
+      "elementsCovered": 1,
+      "elementsTotal": 1,
+      "elementCoveragePercent": 100,
+      "coveredElementNames": [
+        "set_contact_description"
+      ],
+      "tests": [
+        {
+          "className": "FlowcovFixtureTest",
+          "methodName": "runsTheAccountAndContactFlows"
+        }
+      ],
+      "lastModifiedDate": "2026-12-13T00:42:37.000+0000",
+      "lastModifiedBy": "User User",
+      "fingerprintHash": "5a1cd6e08a682b83ec6f902a91daf739ff4276b1f1cb91afcb0541aadefbcf3d"
+    }
+  ]
+}
