@@ -229,6 +229,8 @@ sf flowcov history                                              # the ledger's o
 sf flowcov history --org-id 00D5g000000AbCdEAK --output-format markdown >> "$GITHUB_STEP_SUMMARY"
 ```
 
+To collect history, take a snapshot on a schedule and after each deploy, and commit it: [docs/ci/github-actions-snapshot.yml](docs/ci/github-actions-snapshot.yml) is a GitHub Actions workflow to copy that does both for each org. The file format is a published contract, so other tools can read and write the ledger too: see [docs/ledger.md](docs/ledger.md) and the [JSON Schema](schemas/flow-ledger-snapshot.v1.json).
+
 ## CLI Command Reference
 
 <!-- commands -->

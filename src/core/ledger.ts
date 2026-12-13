@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { FlowFingerprint } from './flowFingerprint.js';
+import { type FlowFingerprint, fingerprintFromXml } from './flowFingerprint.js';
 import { isCountedProcessType, SCREEN_FLOW_PROCESS_TYPE } from './flowTypes.js';
 import type { CoverageSource, FlowTestRef, ToolingQuery } from './types.js';
 
@@ -119,6 +119,14 @@ function stableStringify(value: unknown): string {
  */
 export function fingerprintHash(fingerprint: FlowFingerprint): string {
   return createHash('sha256').update(stableStringify(fingerprint)).digest('hex');
+}
+
+/**
+ * The content hash of a source `.flow-meta.xml` file: equal to a snapshot's `fingerprintHash` when
+ * the org runs that file. Throws when the content is not a Flow.
+ */
+export function fingerprintHashFromXml(xml: string): string {
+  return fingerprintHash(fingerprintFromXml(xml));
 }
 
 const round1 = (value: number): number => Math.round(value * 10) / 10;

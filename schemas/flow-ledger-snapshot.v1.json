@@ -1,0 +1,139 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/mcarvin8/sf-flow-coverage/main/schemas/flow-ledger-snapshot.v1.json",
+  "title": "sf-flow-coverage ledger snapshot, schema version 1",
+  "description": "One file written by `sf flowcov snapshot` to <ledger-dir>/<org ID>/<time>.json: what one org ran at one moment. Readers must ignore properties they don't know: new optional properties can be added without a new schema version. A change that would stop a reader of version 1 from reading a file (a renamed or removed property, or a changed meaning) gets schema version 2 and a new schema file.",
+  "type": "object",
+  "required": ["schemaVersion", "takenAt", "trigger", "tool", "org", "summary", "flows"],
+  "properties": {
+    "schemaVersion": {
+      "description": "Version of this file format.",
+      "const": 1
+    },
+    "takenAt": {
+      "description": "When the snapshot was taken: ISO 8601, in UTC.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+    },
+    "trigger": {
+      "description": "What started the snapshot: a person, a deploy pipeline, or a schedule.",
+      "enum": ["manual", "ci", "scheduled"]
+    },
+    "tool": {
+      "description": "The tool and version that wrote the file, such as sf-flow-coverage@0.15.0.",
+      "type": "string"
+    },
+    "org": {
+      "type": "object",
+      "required": ["orgId"],
+      "properties": {
+        "orgId": {
+          "description": "The 18-character org ID; also the name of the snapshot's folder.",
+          "type": "string"
+        },
+        "username": { "type": "string" },
+        "instanceUrl": { "type": "string" },
+        "isSandbox": { "description": "True for sandboxes and scratch orgs.", "type": "boolean" }
+      }
+    },
+    "git": {
+      "description": "The commit checked out where the snapshot ran. Absent outside a git repository.",
+      "type": "object",
+      "required": ["commit"],
+      "properties": {
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+      }
+    },
+    "summary": {
+      "description": "Org-wide counts.",
+      "type": "object",
+      "required": ["countedFlows", "coveredFlows", "coveragePercent", "screenFlows"],
+      "properties": {
+        "countedFlows": {
+          "description": "Active Flows that count toward the deploy-as-active coverage requirement.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "coveredFlows": { "description": "Counted Flows an Apex test runs.", "type": "integer", "minimum": 0 },
+        "coveragePercent": {
+          "description": "coveredFlows / countedFlows, 0-100, one decimal place; 0 when there are no counted Flows.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "coveredInactiveVersions": {
+          "description": "Latest inactive versions an Apex test runs, which Salesforce also counts. Absent when unknown.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "screenFlows": {
+          "description": "Active screen Flows, which no Apex test can run.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "flows": {
+      "description": "Every active Flow version, sorted by flowName.",
+      "type": "array",
+      "items": { "$ref": "#/definitions/flow" }
+    }
+  },
+  "definitions": {
+    "flow": {
+      "type": "object",
+      "required": ["flowName", "flowVersionId", "processType", "counted"],
+      "properties": {
+        "flowName": { "description": "API name, with namespace__ for managed Flows.", "type": "string" },
+        "flowVersionId": { "description": "ID of the active version: 15 or 18 characters.", "type": "string" },
+        "versionNumber": { "type": "integer", "minimum": 1 },
+        "processType": { "description": "Flow process type; Flow for screen Flows.", "type": "string" },
+        "counted": {
+          "description": "True when the Flow counts toward the deploy-as-active coverage requirement.",
+          "type": "boolean"
+        },
+        "covered": {
+          "description": "Whether an Apex test ran this version. Absent for screen Flows.",
+          "type": "boolean"
+        },
+        "elementsCovered": {
+          "description": "Present only for covered versions: Salesforce counts a version's elements only once a test runs it.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "elementsTotal": { "type": "integer", "minimum": 0 },
+        "elementCoveragePercent": { "type": "number", "minimum": 0, "maximum": 100 },
+        "coveredElementNames": {
+          "description": "Lowercased API names of the elements a test ran.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "tests": {
+          "description": "Apex test methods that ran this version, sorted.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["className", "methodName"],
+            "properties": {
+              "className": { "type": "string" },
+              "methodName": { "type": "string" }
+            }
+          }
+        },
+        "lastModifiedDate": {
+          "description": "When this version was last saved, as the org reports it.",
+          "type": "string"
+        },
+        "lastModifiedBy": {
+          "description": "Who last saved this version: a user name, or a user ID when the name can't be read.",
+          "type": "string"
+        },
+        "fingerprintHash": {
+          "description": "SHA-256 of the version's content fingerprint, the same for the org's copy and its source .flow-meta.xml file when they match. Absent when the content wasn't read.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,112 @@
+# Example: keep a Flow coverage ledger in your repository.
+#
+# Copy to .github/workflows/flow-coverage-snapshot.yml in your Salesforce DX repository.
+#
+# Every run saves a snapshot of each org's active Flows and their coverage to flow-ledger/ and
+# commits it, so the repository keeps the history Salesforce doesn't: Salesforce deletes a Flow
+# version's coverage when the Flow is saved. `sf flowcov history` then reads the ledger. The file
+# format is described in docs/ledger.md and schemas/flow-ledger-snapshot.v1.json.
+#
+# Setup:
+#   1. For each org, get its auth URL with
+#      `sf org auth show-sfdx-auth-url --target-org <alias> --json` (result.sfdxAuthUrl) and save it
+#      as a repository secret, such as SFDX_AUTH_URL_PROD. Use a user that can read Flows and
+#      FlowTestCoverage with the Tooling API.
+#   2. List the orgs in the matrix below, each with the name of its secret.
+#   3. To snapshot right after each deploy, call this workflow from your deploy workflow's last job:
+#        snapshot:
+#          needs: deploy
+#          uses: ./.github/workflows/flow-coverage-snapshot.yml
+#          secrets: inherit
+#   4. If branch protection stops the workflow pushing to the default branch, push to a branch of
+#      its own instead: check it out in the first step and push to it in the last.
+#
+# A snapshot records the coverage the org has at that moment. It doesn't run Apex tests: coverage
+# is recorded when tests run with --code-coverage, such as in each deploy.
+name: Flow coverage snapshot
+
+on:
+  schedule:
+    - cron: "0 5 * * *" # daily, 05:00 UTC
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: write # to commit the snapshot to the ledger
+
+# Runs commit to the same branch: one at a time, so pushes don't race.
+concurrency:
+  group: flow-coverage-ledger
+  cancel-in-progress: false
+
+env:
+  FLOWCOV_VERSION: 0.14.0 # x-release-please-version
+  SF_DISABLE_TELEMETRY: true
+
+jobs:
+  snapshot:
+    name: Snapshot ${{ matrix.org }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # One org at a time, each committing on top of the last.
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        include:
+          - org: prod
+            auth-secret: SFDX_AUTH_URL_PROD
+          # - org: uat
+          #   auth-secret: SFDX_AUTH_URL_UAT
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+
+      - name: Install Salesforce CLI and sf-flow-coverage
+        run: |
+          npm install --global @salesforce/cli
+          # The plugin isn't signed, so `sf plugins install` asks for confirmation.
+          echo 'y' | sf plugins install "sf-flow-coverage@${FLOWCOV_VERSION}"
+
+      - name: Log in to ${{ matrix.org }}
+        env:
+          SFDX_AUTH_URL: ${{ secrets[matrix.auth-secret] }}
+          ORG: ${{ matrix.org }}
+        run: |
+          echo "$SFDX_AUTH_URL" > auth-url.txt
+          sf org login sfdx-url --sfdx-url-file auth-url.txt --alias "$ORG"
+          rm auth-url.txt
+
+      - name: Save a snapshot
+        id: snapshot
+        env:
+          ORG: ${{ matrix.org }}
+          # scheduled, manual, or ci when called from a deploy workflow.
+          TRIGGER: ${{ github.event_name == 'schedule' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || 'ci' }}
+        run: |
+          sf flowcov snapshot --target-org "$ORG" --trigger "$TRIGGER" --json > snapshot.json
+          echo "org-id=$(jq -r '.result.org.orgId' snapshot.json)" >> "$GITHUB_OUTPUT"
+          rm snapshot.json
+
+      - name: Add the org's history to the job summary
+        env:
+          ORG_ID: ${{ steps.snapshot.outputs.org-id }}
+        run: sf flowcov history --org-id "$ORG_ID" --output-format markdown >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit the snapshot
+        env:
+          ORG: ${{ matrix.org }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add flow-ledger
+          # [skip ci]: a ledger commit doesn't need to run the repository's other workflows.
+          git commit -m "chore: snapshot Flow coverage of ${ORG} [skip ci]"
+          # Another run may have committed since this one checked out.
+          git pull --rebase
+          git push

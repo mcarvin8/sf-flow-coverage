@@ -18,6 +18,10 @@
         {
           "type": "generic",
           "path": "docs/ci/github-actions-readiness.yml"
+        },
+        {
+          "type": "generic",
+          "path": "docs/ci/github-actions-snapshot.yml"
         }
       ]
     }

@@ -19,6 +19,7 @@
     "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/node": "26.6.11",
     "@vitest/coverage-v8": "5.1.2",
+    "ajv": "8.20.0",
     "husky": "9.1.7",
     "knip": "6.49.0",
     "lint-staged": "17.6.2",
@@ -37,6 +38,7 @@
   "files": [
     "/lib",
     "/messages",
+    "/schemas",
     "/oclif.manifest.json",
     "/oclif.lock",
     "/CHANGELOG.md"
@@ -324,7 +326,8 @@
       "types": "./lib/index.d.ts",
       "import": "./lib/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./schemas/*": "./schemas/*"
   },
   "types": "./lib/index.d.ts",
   "type": "module",
