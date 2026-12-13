@@ -85,6 +85,17 @@ export async function isGitRepo(cwd: string): Promise<boolean> {
   return withRepo(cwd, async (repo) => (await headState(repo)) !== 'none');
 }
 
+/** The commit HEAD points to, or undefined outside a repository or before the first commit. */
+export async function headCommit(cwd: string): Promise<string | undefined> {
+  return withRepo(cwd, async (repo) => {
+    try {
+      return String(await resolve(repo, 'HEAD'));
+    } catch {
+      return undefined;
+    }
+  });
+}
+
 /**
  * Counts commits that touched each Flow file, keyed by Flow API name. Merge commits are not
  * counted, as with `git log --name-only`. Returns undefined when `cwd` is not inside a git repository.

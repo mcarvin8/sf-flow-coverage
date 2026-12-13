@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import FlowcovGate from '../../../src/commands/flowcov/gate.js';
 import FlowcovReadiness from '../../../src/commands/flowcov/readiness.js';
 import FlowcovScaffold from '../../../src/commands/flowcov/scaffold.js';
+import FlowcovSnapshot from '../../../src/commands/flowcov/snapshot.js';
 import FlowcovTransform from '../../../src/commands/flowcov/transform.js';
 import type { FlowFingerprint } from '../../../src/core/flowFingerprint.js';
 import type { ActiveFlowVersion, FlowCallees, FlowCoverage } from '../../../src/core/types.js';
@@ -239,6 +240,71 @@ describe('flowcov commands', { timeout: 30_000 }, () => {
       orgFlows.value = [];
       await FlowcovReadiness.run(['--target-org', testOrg.username, '--project-dir', out]);
       expect(ux.table.called).toBe(false);
+    });
+  });
+
+  describe('snapshot', () => {
+    it('writes a snapshot of the org to the ledger folder', async () => {
+      orgFlows.value = [coverage('Covered'), coverage('Uncovered!', { covered: false })];
+      orgScreenFlows.value = [{ flowName: 'Intake', flowVersionId: '301SCREEN', versionNumber: 1 }];
+      orgFingerprints.value = {
+        [coverage('Covered').flowVersionId]: { processType: 'AutoLaunchedFlow', filters: [], elements: ['a:b'] },
+      };
+      try {
+        const ledger = join(out, 'ledger');
+        const result = await FlowcovSnapshot.run([
+          '--target-org',
+          testOrg.username,
+          '--ledger-dir',
+          ledger,
+          '--project-dir',
+          out,
+          '--trigger',
+          'ci',
+        ]);
+        expect(result).toMatchObject({
+          trigger: 'ci',
+          org: { orgId: testOrg.orgId, username: testOrg.username, isSandbox: false },
+          summary: { countedFlows: 2, coveredFlows: 1, coveragePercent: 50, screenFlows: 1 },
+        });
+        expect(result.git).toBeUndefined();
+        expect(result.tool).toMatch(/^sf-flow-coverage@/);
+        expect(result.flows.map((f) => [f.flowName, f.fingerprintHash !== undefined])).toEqual([
+          ['Covered', true],
+          ['Intake', false],
+          ['Uncovered!', false],
+        ]);
+        expect(result.file.startsWith(join(ledger, testOrg.orgId))).toBe(true);
+        expect(JSON.parse(readFileSync(result.file, 'utf8'))).toMatchObject({ schemaVersion: 1, trigger: 'ci' });
+        expect(logged()).toContain('Flow coverage: 50% of active counted Flows (1 of 2), plus 1 screen Flow(s).');
+        expect(logged()).toContain(`Saved snapshot to ${result.file}`);
+      } finally {
+        orgScreenFlows.value = [];
+        orgFingerprints.value = {};
+      }
+    });
+
+    it('records the checked-out commit and skips content hashes with --no-fingerprints', async () => {
+      orgFlows.value = [coverage('A')];
+      const repo = new TempGitRepo();
+      try {
+        repo.commit('one', { 'README.md': 'x' });
+        const head = repo.git('rev-parse', 'HEAD').trim();
+        const result = await FlowcovSnapshot.run([
+          '--target-org',
+          testOrg.username,
+          '--ledger-dir',
+          join(out, 'ledger'),
+          '--project-dir',
+          repo.dir,
+          '--no-fingerprints',
+        ]);
+        expect(result.git).toEqual({ commit: head });
+        expect(result.trigger).toBe('manual');
+        expect(result.flows[0].fingerprintHash).toBeUndefined();
+      } finally {
+        repo.remove();
+      }
     });
   });
 
