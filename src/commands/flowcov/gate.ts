@@ -1,12 +1,10 @@
 import { Messages, SfError } from '@salesforce/core';
 import { Flags, SfCommand } from '@salesforce/sf-plugins-core';
-
+import { coverageSource } from '../../core/deployResult.js';
 import { writeDiagramFiles } from '../../core/diagramFiles.js';
 import { readIgnoreFile } from '../../core/exclusions.js';
 import { collectChangedFlows, evaluateGate, type GateCandidate, screenFlowReviewNote } from '../../core/gate.js';
 import { gateMarkdown, OUTPUT_FORMATS } from '../../core/markdown.js';
-import { OrgCoverageSource } from '../../core/orgCoverageSource.js';
-import { toolingQuery } from '../../core/toolingQuery.js';
 import type { GateResult } from '../../core/types.js';
 
 Messages.importMessagesDirectoryFromMetaUrl(import.meta.url);
@@ -18,8 +16,12 @@ export default class FlowcovGate extends SfCommand<GateResult> {
   public static override readonly examples = messages.getMessages('examples');
 
   public static override readonly flags = {
-    'target-org': Flags.requiredOrg(),
+    'target-org': Flags.optionalOrg(),
     'api-version': Flags.orgApiVersion(),
+    'deploy-result': Flags.file({
+      summary: messages.getMessage('flags.deploy-result.summary'),
+      exists: true,
+    }),
     from: Flags.string({
       summary: messages.getMessage('flags.from.summary'),
       exclusive: ['flow'],
@@ -105,9 +107,14 @@ export default class FlowcovGate extends SfCommand<GateResult> {
       ...(await readIgnoreFile(flags['project-dir'])),
       ...(flags.exclude ?? []).map((pattern) => ({ pattern, source: '--exclude' })),
     ];
-    const connection = flags['target-org'].getConnection(flags['api-version']);
+    const { source, warnings } = await coverageSource(
+      flags['target-org']?.getConnection(flags['api-version']),
+      flags['deploy-result'],
+      messages.getMessage('error.noOrg'),
+    );
+    for (const warning of warnings) this.warn(warning);
     const result = await evaluateGate({
-      source: new OrgCoverageSource(toolingQuery(connection)),
+      source,
       candidates,
       minElementCoverage: flags['min-element-coverage'],
       contentCheck: flags['content-check'],

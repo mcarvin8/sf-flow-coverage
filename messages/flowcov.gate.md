@@ -16,6 +16,8 @@ To leave out Flows a team has chosen not to test yet, such as legacy Flows, list
 
 For a Flow that tests run only in part, the --json output lists the elements no test runs, and a Flow that fails --min-element-coverage names them in its reason. With --output-format markdown, the report also draws each such Flow as a Mermaid diagram with every element marked as run by a test or not, which GitHub renders in pull request comments and job summaries (see --diagram).
 
+With --deploy-result, coverage comes from a deployment instead: pass the file saved from `sf project deploy start --json` (or `validate`, `report`, `resume`, or `quick`) for a deployment that ran Apex tests. Salesforce measures every active Flow's coverage from the tests a deployment runs and returns it in the result, but doesn't save it to FlowTestCoverage, so this is the only way to report it without running the tests again. It needs no org login. The result doesn't say which tests ran each Flow or each Flow's version number, and it only counts the tests that deployment ran. Salesforce's own Flow coverage warnings from the result are shown as warnings. Add --target-org as well to compare content (--content-check) and draw diagrams, which need the Flow's content from the org; without it, they're skipped.
+
 Exits with code 1 when any Flow fails.
 
 # examples
@@ -27,6 +29,10 @@ Exits with code 1 when any Flow fails.
 - Also require 60% element coverage per Flow:
 
   <%= config.bin %> <%= command.id %> --target-org ci-sandbox --from origin/main --min-element-coverage 60
+
+- Check them against the tests a deployment ran, saved with `sf project deploy start --json > deploy.json`:
+
+  <%= config.bin %> <%= command.id %> --deploy-result deploy.json --from origin/main
 
 - Fail when the org runs a different version of a changed Flow than the branch:
 
@@ -128,3 +134,11 @@ Format of the report printed to standard output.
 # flags.output-format.description
 
 "human" prints tables and warnings to the terminal. "markdown" prints the results as one Markdown document, warnings included, for a pull request comment or a GitHub Actions job summary. Redirect it to a file, for example `>> "$GITHUB_STEP_SUMMARY"`. --json takes precedence over both.
+
+# flags.deploy-result.summary
+
+Deployment result to read Flow coverage from instead of the org: the --json output of `sf project deploy start`.
+
+# error.noOrg
+
+Pass --target-org, or --deploy-result with a deployment's --json output.

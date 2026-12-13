@@ -62,7 +62,7 @@ describe('buildFlowFileCoverage', () => {
       { flowName: 'Unread', reason: 'The org did not report which elements tests ran.' },
     ]);
     expect(report.warnings).toEqual([
-      "Renamed: tests ran elements of version 1 in the org that force-app/main/default/flows/Renamed.flow-meta.xml doesn't have (old_name). Its line coverage may be off; retrieve or deploy the Flow so they match.",
+      "Renamed: version 1 in the org has elements that force-app/main/default/flows/Renamed.flow-meta.xml doesn't (old_name). Its line coverage may be off; retrieve or deploy the Flow so they match.",
       'Stale: force-app/main/default/flows/Stale.flow-meta.xml has 1 elements, but version 4 in the org has 2. Its line coverage may be off; retrieve or deploy the Flow so they match.',
     ]);
   });

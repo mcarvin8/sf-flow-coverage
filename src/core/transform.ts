@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { relative, sep } from 'node:path';
 
 import { missingCoverageWarning } from './coverageCheck.js';
+import { coveredElementSet } from './elementCoverage.js';
 import { flowElementLines } from './flowElementLines.js';
 import { findFlowFiles } from './projectFiles.js';
 import type { CoverageSource } from './types.js';
@@ -52,7 +53,7 @@ export async function buildFlowFileCoverage(options: FlowFileCoverageOptions): P
       report.skipped.push({ flowName: flow.flowName, reason: 'No source file in the project.' });
       continue;
     }
-    if (flow.covered && !flow.coveredElementNames) {
+    if (flow.covered && !flow.coveredElementNames && !flow.uncoveredElementNames) {
       report.skipped.push({ flowName: flow.flowName, reason: 'The org did not report which elements tests ran.' });
       continue;
     }
@@ -62,16 +63,25 @@ export async function buildFlowFileCoverage(options: FlowFileCoverageOptions): P
       report.skipped.push({ flowName: flow.flowName, reason: 'The source file has no elements.' });
       continue;
     }
-    const covered = new Set((flow.coveredElementNames ?? []).map((name) => name.toLowerCase()));
+    const covered =
+      coveredElementSet(
+        flow,
+        elements.map((e) => e.name),
+      ) ?? new Set<string>();
     const local = new Set(elements.map((e) => e.name.toLowerCase()));
     // Salesforce counts elements only for versions some test ran, so uncovered Flows can't be compared.
-    const version = `version ${flow.versionNumber ?? '?'} in the org`;
-    const missing = [...covered].filter((name) => !local.has(name));
+    const version =
+      flow.versionNumber === undefined ? 'the version in the org' : `version ${flow.versionNumber} in the org`;
+    // Names the source reported, covered or (from a deployment result) uncovered, must be in the file.
+    const reported = flow.coveredElementNames ?? flow.uncoveredElementNames ?? [];
+    const missing = reported.map((name) => name.toLowerCase()).filter((name) => !local.has(name));
     let mismatch: string | undefined;
-    if (flow.covered && elements.length !== flow.elementsTotal) {
+    // A deployment result counts the elements of every Flow, run or not.
+    const counted = flow.covered || flow.uncoveredElementNames !== undefined;
+    if (counted && elements.length !== flow.elementsTotal) {
       mismatch = `${path} has ${elements.length} elements, but ${version} has ${flow.elementsTotal}`;
     } else if (missing.length > 0) {
-      mismatch = `tests ran elements of ${version} that ${path} doesn't have (${missing.join(', ')})`;
+      mismatch = `${version} has elements that ${path} doesn't (${missing.join(', ')})`;
     }
     if (mismatch) {
       report.warnings.push(

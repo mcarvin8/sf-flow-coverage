@@ -99,6 +99,7 @@ For example, an org with 8 active Flows that have a test, 2 active Flows without
 - **The threshold.** Production sets the percentage in Setup > Process Automation Settings, next to "Deploy processes and flows as active". `readiness` uses 75% unless you pass `--threshold`, and says so.
 - **Where it comes from.** Salesforce records which Flow versions each Apex test runs in the Tooling API `FlowTestCoverage` object when Apex tests run in the org. `readiness`, `gate`, and `transform` read it, so run your Apex tests before using them.
 - **Run tests with `--code-coverage`.** Without `--code-coverage`, `sf apex run test` skips coverage and Salesforce records no Flow coverage. Deployments don't record it either, even ones that run Apex tests (`sf project deploy start --test-level RunSpecifiedTests`), and neither do check-only deployments (`sf project deploy validate`). When no Flow in the org has any coverage, `readiness`, `gate`, and `transform` warn that this is the likely cause instead of just reporting 0%.
+- **Or read it from the deployment.** A deployment that runs Apex tests doesn't save Flow coverage, but its result does include it: every active Flow, with the elements no test in that deployment ran. Save the result with `sf project deploy start --json > deploy.json` and pass it to `gate` or `transform` with `--deploy-result`, which needs no org login. The result counts only the tests that deployment ran, and doesn't say which tests ran each Flow.
 - **Only Apex counts.** Flow Builder tests and Flow Test Mode (Winter '27) don't count toward the requirement, so `scaffold` generates Apex tests, not Flow test metadata. The coverage source is pluggable, so if Salesforce starts counting Test Mode coverage it can be added without changing the commands.
 
 ## Readiness report
@@ -151,6 +152,8 @@ Coverage is read from the target org, so in CI:
 1. Deploy the branch to a sandbox or scratch org.
 2. Run Apex tests there with `sf apex run test --code-coverage`.
 3. Run the gate against that org.
+
+Or skip step 2: save the deployment result with `sf project deploy start --test-level RunLocalTests --json > deploy.json` and run `sf flowcov gate --deploy-result deploy.json --from origin/main`. The gate then reads the coverage the deployment's tests measured. Add `--target-org` too, to compare content and draw diagrams.
 
 For a GitHub Actions workflow you can copy, see [docs/ci/github-actions-gate.yml](docs/ci/github-actions-gate.yml). It checks out full git history (the gate needs the merge base), runs the steps above in order, and posts the gate's report as a pull request comment and in the job summary. [docs/ci/github-actions-readiness.yml](docs/ci/github-actions-readiness.yml) runs a weekly `readiness` report against production.
 
@@ -248,6 +251,8 @@ The file format is a published contract, so other tools can read and write the l
 Each executable element of a Flow becomes one line: the line of its `<name>` in the `.flow-meta.xml` file, covered when any Apex test ran it. A Flow's line coverage therefore equals its element coverage. Paths are relative to `--project-dir`. For SonarQube, the Flow files must be indexed (for example, `sonar.inclusions=**/*.cls,**/*.trigger,**/*.flow-meta.xml`) for their coverage to be imported.
 
 The command warns when a Flow file's elements don't match the version the org covered, since the line numbers would then point at the wrong elements.
+
+With `--deploy-result deploy.json`, the reports come from a deployment's own test run instead, with no org login: `sf project deploy start --test-level RunLocalTests --json > deploy.json`, then `sf flowcov transform --deploy-result deploy.json --format lcov`. Uncovered Flows get their lines too, since the deployment result counts every active Flow's elements.
 
 ### Alongside Apex coverage
 
@@ -392,19 +397,20 @@ Require Apex test coverage for every Flow a pull request changes.
 
 ```
 USAGE
-  $ sf flowcov gate -o <value> [--json] [--flags-dir <value>] [--api-version <value>] [--from <value> | --flow
-    <value>...] [--to <value>] [-d <value>] [--min-element-coverage <value>] [--content-check warn|fail|off]
-    [--screen-flow-check warn|fail|off] [--diagram uncovered|all|off] [--diagram-dir <value>] [--exclude <value>...]
-    [--output-format human|markdown]
+  $ sf flowcov gate [--json] [--flags-dir <value>] [-o <value>] [--api-version <value>] [--deploy-result <value>]
+    [--from <value> | --flow <value>...] [--to <value>] [-d <value>] [--min-element-coverage <value>] [--content-check
+    warn|fail|off] [--screen-flow-check warn|fail|off] [--diagram uncovered|all|off] [--diagram-dir <value>] [--exclude
+    <value>...] [--output-format human|markdown]
 
 FLAGS
   -d, --project-dir=<value>           [default: .] Git repository to read changed Flows from.
-  -o, --target-org=<value>            (required) Username or alias of the target org. Not required if the `target-org`
-                                      configuration variable is already set.
+  -o, --target-org=<value>            Username or alias of the target org.
       --api-version=<value>           Override the api version used for api requests made by this command
       --content-check=<option>        [default: warn] What to do when a changed Flow's content differs from the org's
                                       version.
                                       <options: warn|fail|off>
+      --deploy-result=<value>         Deployment result to read Flow coverage from instead of the org: the --json output
+                                      of `sf project deploy start`.
       --diagram=<option>              [default: uncovered] Which checked Flows to draw as coverage diagrams in the
                                       Markdown and JSON output.
                                       <options: uncovered|all|off>
@@ -460,6 +466,15 @@ DESCRIPTION
   as a Mermaid diagram with every element marked as run by a test or not, which GitHub renders in pull request comments
   and job summaries (see --diagram).
 
+  With --deploy-result, coverage comes from a deployment instead: pass the file saved from `sf project deploy start
+  --json` (or `validate`, `report`, `resume`, or `quick`) for a deployment that ran Apex tests. Salesforce measures
+  every active Flow's coverage from the tests a deployment runs and returns it in the result, but doesn't save it to
+  FlowTestCoverage, so this is the only way to report it without running the tests again. It needs no org login. The
+  result doesn't say which tests ran each Flow or each Flow's version number, and it only counts the tests that
+  deployment ran. Salesforce's own Flow coverage warnings from the result are shown as warnings. Add --target-org as
+  well to compare content (--content-check) and draw diagrams, which need the Flow's content from the org; without it,
+  they're skipped.
+
   Exits with code 1 when any Flow fails.
 
 EXAMPLES
@@ -470,6 +485,10 @@ EXAMPLES
   Also require 60% element coverage per Flow:
 
     $ sf flowcov gate --target-org ci-sandbox --from origin/main --min-element-coverage 60
+
+  Check them against the tests a deployment ran, saved with `sf project deploy start --json > deploy.json`:
+
+    $ sf flowcov gate --deploy-result deploy.json --from origin/main
 
   Fail when the org runs a different version of a changed Flow than the branch:
 
@@ -872,18 +891,19 @@ Write Flow element coverage as SonarQube, Cobertura, or lcov coverage reports.
 
 ```
 USAGE
-  $ sf flowcov transform -o <value> --format sonar|cobertura|lcov... [--json] [--flags-dir <value>] [--api-version
-    <value>] [--output-dir <value>] [-d <value>]
+  $ sf flowcov transform --format sonar|cobertura|lcov... [--json] [--flags-dir <value>] [-o <value>] [--api-version
+    <value>] [--deploy-result <value>] [--output-dir <value>] [-d <value>]
 
 FLAGS
-  -d, --project-dir=<value>  [default: .] Project root with the Flow metadata files. Report paths are relative to it.
-  -o, --target-org=<value>   (required) Username or alias of the target org. Not required if the `target-org`
-                             configuration variable is already set.
-      --api-version=<value>  Override the api version used for api requests made by this command
-      --format=<option>...   (required) Coverage format to write: sonar (SonarQube generic coverage), cobertura, or
-                             lcov.
-                             <options: sonar|cobertura|lcov>
-      --output-dir=<value>   [default: coverage] Folder to write the coverage reports to.
+  -d, --project-dir=<value>    [default: .] Project root with the Flow metadata files. Report paths are relative to it.
+  -o, --target-org=<value>     Username or alias of the target org.
+      --api-version=<value>    Override the api version used for api requests made by this command
+      --deploy-result=<value>  Deployment result to read Flow coverage from instead of the org: the --json output of `sf
+                               project deploy start`.
+      --format=<option>...     (required) Coverage format to write: sonar (SonarQube generic coverage), cobertura, or
+                               lcov.
+                               <options: sonar|cobertura|lcov>
+      --output-dir=<value>     [default: coverage] Folder to write the coverage reports to.
 
 GLOBAL FLAGS
   --flags-dir=<value>  Import flag values from a directory.
@@ -909,6 +929,13 @@ DESCRIPTION
   tests most likely ran without `--code-coverage`. When a Flow file's elements don't match the version the org covered,
   the command warns that its line coverage may be off.
 
+  With --deploy-result, coverage comes from a deployment instead: pass the file saved from `sf project deploy start
+  --json` (or `validate`, `report`, `resume`, or `quick`) for a deployment that ran Apex tests. Salesforce measures
+  every active Flow's coverage from the tests a deployment runs and returns it in the result, but doesn't save it to
+  FlowTestCoverage, so this is the only way to report it without running the tests again. It needs no org login. The
+  result doesn't say which tests ran each Flow or each Flow's version number, and it only counts the tests that
+  deployment ran. Salesforce's own Flow coverage warnings from the result are shown as warnings.
+
 EXAMPLES
   Write a SonarQube generic coverage report to the coverage folder:
 
@@ -917,6 +944,10 @@ EXAMPLES
   Write Cobertura and lcov reports to a folder of your choice:
 
     $ sf flowcov transform --target-org ci-sandbox --format cobertura --format lcov --output-dir reports
+
+  Write an lcov report from the tests a deployment ran, saved with `sf project deploy start --json > deploy.json`:
+
+    $ sf flowcov transform --deploy-result deploy.json --format lcov
 ```
 
 _See code: [src/commands/flowcov/transform.ts](https://github.com/mcarvin8/sf-flow-coverage/blob/main/src/commands/flowcov/transform.ts)_

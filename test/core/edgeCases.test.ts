@@ -363,7 +363,7 @@ describe('readers at the edges', () => {
           coverage('F', { versionNumber: undefined, elementsCovered: 1, elementsTotal: 3, coveredElementNames: ['a'] }),
         ]),
       });
-      expect(report.warnings[0]).toContain('version ? in the org');
+      expect(report.warnings[0]).toContain('the version in the org');
     } finally {
       rmSync(project, { recursive: true, force: true });
     }
