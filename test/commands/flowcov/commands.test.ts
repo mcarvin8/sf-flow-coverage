@@ -22,6 +22,8 @@ const orgScreenFlows = vi.hoisted(() => ({ value: [] as ActiveFlowVersion[] }));
 const orgCallees = vi.hoisted(() => ({ value: undefined as FlowCallees | undefined }));
 const orgDescribes = vi.hoisted(() => ({ value: {} as Record<string, Array<Record<string, unknown>>> }));
 const orgSettings = vi.hoisted(() => ({ deployAsActive: undefined as boolean | undefined, isSandbox: false }));
+/** Setup Audit Trail rows, or an error message when reading it fails. */
+const orgAuditTrail = vi.hoisted(() => ({ value: [] as Array<Record<string, unknown>> | string }));
 
 vi.mock('../../../src/core/toolingQuery.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../src/core/toolingQuery.js')>()),
@@ -29,7 +31,11 @@ vi.mock('../../../src/core/toolingQuery.js', async (importOriginal) => ({
     orgSettings.deployAsActive === undefined
       ? undefined
       : { enableFlowDeployAsActiveEnabled: orgSettings.deployAsActive },
-  dataQuery: () => async () => [{ IsSandbox: orgSettings.isSandbox }],
+  dataQuery: () => async (soql: string) => {
+    if (!soql.includes('SetupAuditTrail')) return [{ IsSandbox: orgSettings.isSandbox }];
+    if (typeof orgAuditTrail.value === 'string') throw new Error(orgAuditTrail.value);
+    return orgAuditTrail.value;
+  },
   describeObject: () => async (object: string) => orgDescribes.value[object],
 }));
 
@@ -276,11 +282,51 @@ describe('flowcov commands', { timeout: 30_000 }, () => {
         ]);
         expect(result.file.startsWith(join(ledger, testOrg.orgId))).toBe(true);
         expect(JSON.parse(readFileSync(result.file, 'utf8'))).toMatchObject({ schemaVersion: 1, trigger: 'ci' });
-        expect(logged()).toContain('Flow coverage: 50% of active counted Flows (1 of 2), plus 1 screen Flow(s).');
+        expect(logged()).toContain(
+          'Flow coverage: 50% as Salesforce calculates it (1 of 2 active counted Flows have a test), plus 1 screen Flow(s).',
+        );
         expect(logged()).toContain(`Saved snapshot to ${result.file}`);
       } finally {
         orgScreenFlows.value = [];
         orgFingerprints.value = {};
+      }
+    });
+
+    it('records who activated each Flow, and warns when the audit trail cannot be read', async () => {
+      orgFlows.value = [coverage('A', { versionNumber: 2 })];
+      // Each run gets its own ledger: two snapshots in one second would have the same file name.
+      const args = (ledger: string) => [
+        '--target-org',
+        testOrg.username,
+        '--ledger-dir',
+        join(out, ledger),
+        '--no-fingerprints',
+      ];
+      try {
+        orgAuditTrail.value = [
+          {
+            Display: 'Activated flow version #2 "A" for flow with Unique Name "A"',
+            CreatedDate: '2026-12-13T01:52:15.000+0000',
+            CreatedBy: { Name: 'Flowcov CI' },
+          },
+        ];
+        const read = await FlowcovSnapshot.run(args('read'));
+        expect(read.flows[0]).toMatchObject({ activatedBy: 'Flowcov CI', activatedAt: '2026-12-13T01:52:15.000Z' });
+
+        orgAuditTrail.value = 'INVALID_TYPE: sObject type SetupAuditTrail is not supported';
+        const unread = await FlowcovSnapshot.run(args('unread'));
+        expect(unread.flows[0].activatedAt).toBeUndefined();
+        expect(ux.warn.getCalls().flatMap((c: { args: unknown[] }) => c.args)).toEqual([
+          "Saved without activations: couldn't read the Setup Audit Trail, which needs the View Setup and Configuration permission (INVALID_TYPE: sObject type SetupAuditTrail is not supported).",
+        ]);
+
+        // --no-activations doesn't read it, so doesn't warn either.
+        ux.warn.resetHistory();
+        const skipped = await FlowcovSnapshot.run([...args('skipped'), '--no-activations']);
+        expect(skipped.flows[0].activatedAt).toBeUndefined();
+        expect(ux.warn.called).toBe(false);
+      } finally {
+        orgAuditTrail.value = [];
       }
     });
 

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { Messages } from '@salesforce/core';
 import { Flags, SfCommand } from '@salesforce/sf-plugins-core';
+import { type FlowActivations, readFlowActivations } from '../../core/activations.js';
 import { readIsSandbox } from '../../core/flowSettings.js';
 import { headCommit } from '../../core/git.js';
 import {
@@ -8,6 +9,7 @@ import {
   flowVersionAudit,
   type LedgerSnapshot,
   SNAPSHOT_TRIGGERS,
+  salesforceCoveragePercent,
   writeSnapshot,
 } from '../../core/ledger.js';
 import { OrgCoverageSource } from '../../core/orgCoverageSource.js';
@@ -53,6 +55,11 @@ export default class FlowcovSnapshot extends SfCommand<SnapshotResult> {
       default: true,
       allowNo: true,
     }),
+    activations: Flags.boolean({
+      summary: messages.getMessage('flags.activations.summary'),
+      default: true,
+      allowNo: true,
+    }),
   };
 
   public async run(): Promise<SnapshotResult> {
@@ -62,6 +69,15 @@ export default class FlowcovSnapshot extends SfCommand<SnapshotResult> {
     const query = toolingQuery(connection);
 
     this.spinner.start('Reading active Flows and their coverage');
+    let activations: FlowActivations | undefined;
+    let activationsError: string | undefined;
+    if (flags.activations) {
+      try {
+        activations = await readFlowActivations(dataQuery(connection));
+      } catch (error) {
+        activationsError = (error as Error).message;
+      }
+    }
     const snapshot = await buildSnapshot({
       source: new OrgCoverageSource(query),
       org: {
@@ -75,13 +91,18 @@ export default class FlowcovSnapshot extends SfCommand<SnapshotResult> {
       gitCommit: await headCommit(flags['project-dir']),
       versionAudit: flowVersionAudit(query),
       fingerprints: flags.fingerprints,
+      activations,
     });
     const file = await writeSnapshot(flags['ledger-dir'], snapshot);
     this.spinner.stop();
+    if (activationsError) this.warn(messages.getMessage('warning.activations', [activationsError]));
 
     const { summary } = snapshot;
+    const inactive = summary.coveredInactiveVersions ?? 0;
+    const counted =
+      inactive > 0 ? `, and ${inactive} latest inactive version(s) with a test, which Salesforce counts` : '';
     this.log(
-      `Flow coverage: ${summary.coveragePercent}% of active counted Flows (${summary.coveredFlows} of ${summary.countedFlows}), plus ${summary.screenFlows} screen Flow(s).`,
+      `Flow coverage: ${salesforceCoveragePercent(summary)}% as Salesforce calculates it (${summary.coveredFlows} of ${summary.countedFlows} active counted Flows have a test${counted}), plus ${summary.screenFlows} screen Flow(s).`,
     );
     this.logSuccess(`Saved snapshot to ${file}`);
     return { ...snapshot, file };

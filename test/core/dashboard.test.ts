@@ -89,6 +89,30 @@ const snapshot = (overrides: Partial<LedgerSnapshot> = {}): LedgerSnapshot => ({
 });
 
 describe('dashboardHtml', () => {
+  it('shows who activated each Flow, from the audit trail', () => {
+    const base = snapshot();
+    const page = dashboardHtml(
+      [
+        {
+          snapshots: [
+            {
+              ...base,
+              flows: [
+                { ...base.flows[0], activatedBy: 'Ada', activatedAt: '2026-12-13T10:00:00.000Z' },
+                { ...base.flows[1], activatedAt: '2026-12-12T10:00:00.000Z', activatedByDelegate: 'ops@example.com' },
+              ],
+            },
+          ],
+          diffs: [],
+        },
+      ],
+      OPTIONS,
+    );
+    expect(page).toContain('<th>Activated</th>');
+    expect(page).toContain('<td>Ada, 2026-12-13</td>');
+    expect(page).toContain('<td>(ops@example.com logged in as them), 2026-12-12</td>');
+  });
+
   it('escapes everything that comes from the ledger', () => {
     const page = dashboardHtml([{ snapshots: [snapshot()], diffs: [] }], OPTIONS);
     expect(page).not.toContain('<script>alert(1)</script>');

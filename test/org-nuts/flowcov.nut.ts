@@ -104,7 +104,7 @@ describe('flowcov commands against a scratch org', () => {
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${output}\n`);
   });
 
-  it('snapshot records who saved each Flow, and content hashes that match the source files', () => {
+  it('snapshot records who saved and activated each Flow, and content hashes that match the source files', () => {
     const ledgerDir = join(session.project.dir, 'flow-ledger');
     const result = execCmd<LedgerSnapshot & { file: string }>(
       `flowcov snapshot --target-org ${username} --ledger-dir ${ledgerDir} --project-dir ${session.project.dir} --trigger ci --json`,
@@ -117,6 +117,9 @@ describe('flowcov commands against a scratch org', () => {
     for (const flow of result?.flows ?? []) {
       // The name is read when the snapshot is taken, so it shows the renamed admin who deployed them.
       expect([flow.flowName, flow.lastModifiedBy]).toEqual([flow.flowName, `${ADMIN.first} ${ADMIN.last}`]);
+      // The setup deployed each Flow as active, which the Setup Audit Trail records with the admin's name.
+      expect([flow.flowName, flow.activatedBy]).toEqual([flow.flowName, `${ADMIN.first} ${ADMIN.last}`]);
+      expect([flow.flowName, typeof flow.activatedAt]).toEqual([flow.flowName, 'string']);
       const source = readFileSync(join(flowsDir, `${flow.flowName}.flow-meta.xml`), 'utf8');
       expect([flow.flowName, flow.fingerprintHash]).toEqual([flow.flowName, fingerprintHashFromXml(source)]);
     }

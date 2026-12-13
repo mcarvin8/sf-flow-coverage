@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { activationKey, type FlowActivations } from './activations.js';
 import { type FlowFingerprint, fingerprintFromXml } from './flowFingerprint.js';
-import { isCountedProcessType, SCREEN_FLOW_PROCESS_TYPE } from './flowTypes.js';
+import { isCountedProcessType, SCREEN_FLOW_PROCESS_TYPE, splitFlowName } from './flowTypes.js';
 import type { CoverageSource, FlowTestRef, ToolingQuery } from './types.js';
 
 /**
@@ -41,6 +42,15 @@ export type LedgerFlow = {
   lastModifiedDate?: string;
   /** Who last saved this version: a user name when the org returns it, else a user ID. */
   lastModifiedBy?: string;
+  /**
+   * When this version was last activated, from the org's Setup Audit Trail. Undefined when the
+   * audit trail wasn't read or no longer has it (Salesforce keeps 180 days).
+   */
+  activatedAt?: string;
+  /** Who last activated this version: the user's name when the snapshot was taken. */
+  activatedBy?: string;
+  /** Username of the person logged in as `activatedBy` ("login as") when they activated it. */
+  activatedByDelegate?: string;
   /**
    * SHA-256 of the version's content fingerprint, the same for the org's copy and the source
    * file when they match. Undefined when the content wasn't read.
@@ -96,6 +106,8 @@ export type SnapshotOptions = {
   versionAudit?: (flowVersionIds: string[]) => Promise<FlowVersionAudit>;
   /** Read each version's content to record its fingerprint hash: one Tooling API query per Flow. */
   fingerprints?: boolean;
+  /** Who activated each Flow version and when, from `readFlowActivations`. Left out, snapshots have none. */
+  activations?: FlowActivations;
   now?: Date;
 };
 
@@ -193,6 +205,17 @@ export async function buildSnapshot(options: SnapshotOptions): Promise<LedgerSna
       const entry = audit.get(flow.flowVersionId.slice(0, 15));
       flow.lastModifiedDate = entry?.lastModifiedDate;
       flow.lastModifiedBy = entry?.lastModifiedBy;
+    }
+  }
+
+  if (options.activations) {
+    for (const flow of flows) {
+      if (flow.versionNumber === undefined) continue;
+      // The audit trail names a Flow by its unique name, without a namespace.
+      const activation = options.activations.get(
+        activationKey(splitFlowName(flow.flowName).developerName, flow.versionNumber),
+      );
+      if (activation) Object.assign(flow, activation);
     }
   }
 

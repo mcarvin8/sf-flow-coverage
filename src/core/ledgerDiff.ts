@@ -1,7 +1,16 @@
 import { type LedgerFlow, type LedgerSnapshot, type SnapshotTrigger, salesforceCoveragePercent } from './ledger.js';
 
-/** Who saved a Flow version and when, as the snapshot recorded it. */
-type SavedBy = { lastModifiedBy?: string; lastModifiedDate?: string };
+/**
+ * Who saved a Flow version and when, and who activated it and when (from the Setup Audit Trail),
+ * as the snapshot recorded them.
+ */
+type SavedBy = {
+  lastModifiedBy?: string;
+  lastModifiedDate?: string;
+  activatedBy?: string;
+  activatedAt?: string;
+  activatedByDelegate?: string;
+};
 
 /**
  * Something that changed in one org between two snapshots. Every report on the ledger (history,
@@ -67,6 +76,9 @@ export type LedgerDiff = {
 const savedBy = (flow: LedgerFlow): SavedBy => ({
   ...(flow.lastModifiedBy === undefined ? {} : { lastModifiedBy: flow.lastModifiedBy }),
   ...(flow.lastModifiedDate === undefined ? {} : { lastModifiedDate: flow.lastModifiedDate }),
+  ...(flow.activatedBy === undefined ? {} : { activatedBy: flow.activatedBy }),
+  ...(flow.activatedAt === undefined ? {} : { activatedAt: flow.activatedAt }),
+  ...(flow.activatedByDelegate === undefined ? {} : { activatedByDelegate: flow.activatedByDelegate }),
 });
 
 /** Version IDs as 15 characters, so the 15- and 18-character forms of one ID compare equal. */

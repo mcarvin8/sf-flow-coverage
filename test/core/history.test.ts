@@ -25,6 +25,50 @@ describe('describeLedgerEvent', () => {
       'New was activated as version 1 (saved by Ada on 2026-12-13).',
     );
     expect(describeLedgerEvent({ kind: 'flow-activated', flowName: 'New' })).toBe('New was activated as version ?.');
+    // With the audit trail: who activated it and when; who saved it only when that's someone else.
+    const activated = { activatedBy: 'Bo', activatedAt: '2026-12-13T10:00:05.000Z' };
+    expect(
+      describeLedgerEvent({
+        kind: 'flow-activated',
+        flowName: 'New',
+        versionNumber: 1,
+        untested: true,
+        ...saved,
+        ...activated,
+      }),
+    ).toBe(
+      'New was activated as version 1 by Bo at 2026-12-13 10:00:05 UTC, with no Apex test running it (saved by Ada on 2026-12-13).',
+    );
+    expect(
+      describeLedgerEvent({
+        kind: 'flow-activated',
+        flowName: 'New',
+        versionNumber: 1,
+        ...saved,
+        ...activated,
+        activatedBy: 'Ada',
+      }),
+    ).toBe('New was activated as version 1 by Ada at 2026-12-13 10:00:05 UTC.');
+    expect(
+      describeLedgerEvent({
+        kind: 'version-changed',
+        flowName: 'Alpha',
+        fromVersion: 4,
+        toVersion: 5,
+        ...activated,
+        activatedByDelegate: 'ops@example.com',
+      }),
+    ).toBe(
+      'Alpha changed from version 4 to version 5, activated by Bo (ops@example.com logged in as them) at 2026-12-13 10:00:05 UTC.',
+    );
+    expect(
+      describeLedgerEvent({
+        kind: 'flow-activated',
+        flowName: 'New',
+        versionNumber: 1,
+        activatedAt: activated.activatedAt,
+      }),
+    ).toBe('New was activated as version 1 at 2026-12-13 10:00:05 UTC.');
     expect(
       describeLedgerEvent({ kind: 'version-changed', flowName: 'Alpha', fromVersion: 4, toVersion: 5, untested: true }),
     ).toBe('Alpha changed from version 4 to version 5, with no Apex test running it.');

@@ -131,6 +131,31 @@ describe('diffSnapshots', () => {
     ]);
   });
 
+  it('carries who activated a Flow, from the audit trail, into its events', () => {
+    const activated = {
+      activatedBy: 'Ada',
+      activatedAt: '2026-12-13T09:00:00.000Z',
+      activatedByDelegate: 'ops@example.com',
+    };
+    const diff = diffSnapshots(
+      snapshot([flow('Changed', { versionNumber: 1 })]),
+      snapshot([
+        flow('Changed', { flowVersionId: '301000000000NEWAAA', versionNumber: 2, ...activated }),
+        flow('New', { versionNumber: 1, activatedBy: 'Bo', activatedAt: '2026-12-13T10:00:00.000Z' }),
+      ]),
+    );
+    expect(diff.events).toEqual([
+      { kind: 'version-changed', flowName: 'Changed', fromVersion: 1, toVersion: 2, ...activated },
+      {
+        kind: 'flow-activated',
+        flowName: 'New',
+        versionNumber: 1,
+        activatedBy: 'Bo',
+        activatedAt: '2026-12-13T10:00:00.000Z',
+      },
+    ]);
+  });
+
   it('marks a newly active counted Flow with no test as untested, but not a screen Flow', () => {
     const diff = diffSnapshots(
       snapshot([]),
