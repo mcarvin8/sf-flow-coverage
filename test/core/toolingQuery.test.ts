@@ -93,6 +93,7 @@ describe('package entry point', () => {
       'salesforceCoveragePercent',
       'scaffoldTests',
       'snapshotPath',
+      'testCoverageDiagram',
       'toolingQuery',
       'writeSnapshot',
     ]);

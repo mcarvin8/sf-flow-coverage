@@ -156,28 +156,33 @@ function shape(node: FlowDiagramNode, text: string): string {
   return `["${text}"]`;
 }
 
-/**
- * A Mermaid flowchart of the Flow, each element marked as run by a test or not, for a pull
- * request comment or job summary. Elements are marked with an icon as well as a color, so the
- * diagram reads without color. Undefined when the Flow has more than `max` elements.
- */
-export function coverageDiagram(
+/** How tests ran an element: by the test in question, only by other tests, or not at all. */
+type ElementRun = 'covered' | 'other' | 'uncovered';
+
+const RUN_ICONS: Record<ElementRun, string> = { covered: '✅', other: '🔷', uncovered: '❌' };
+const RUN_STYLES: Record<ElementRun, string> = {
+  covered: 'fill:#dafbe1,stroke:#1a7f37,color:#1f2328',
+  other: 'fill:#ddf4ff,stroke:#0969da,color:#1f2328',
+  uncovered: 'fill:#ffebe9,stroke:#cf222e,color:#1f2328,stroke-dasharray:5 3',
+};
+
+/** Draws the Flow with each element marked by `runOf`. Undefined when it has more than `max` elements. */
+function drawDiagram(
   graph: FlowDiagramGraph,
-  coveredElementNames: readonly string[],
-  max = MAX_DIAGRAM_ELEMENTS,
+  runOf: (lowerCaseName: string) => ElementRun,
+  runs: readonly ElementRun[],
+  max: number,
 ): string | undefined {
   if (graph.nodes.length === 0 || graph.nodes.length > max) return undefined;
-  // FlowElementTestCoverage reports element names in lower case.
-  const covered = new Set(coveredElementNames.map((name) => name.toLowerCase()));
   // Element API names can be Mermaid keywords (`end`), so nodes get ids of their own.
   const ids = new Map(graph.nodes.map((node, index) => [node.name, `e${index}`]));
   ids.set(START_NODE, 'start');
   const start = graph.trigger ? `Start<br/>${mermaidText(graph.trigger)}` : 'Start';
   const lines = ['flowchart TD', `  start(["${start}"])`];
   for (const node of graph.nodes) {
-    const run = covered.has(node.name.toLowerCase());
-    const text = `${run ? '✅' : '❌'} ${mermaidText(node.type)}<br/>${mermaidText(node.label)}`;
-    lines.push(`  ${ids.get(node.name)}${shape(node, text)}:::${run ? 'covered' : 'uncovered'}`);
+    const run = runOf(node.name.toLowerCase());
+    const text = `${RUN_ICONS[run]} ${mermaidText(node.type)}<br/>${mermaidText(node.label)}`;
+    lines.push(`  ${ids.get(node.name)}${shape(node, text)}:::${run}`);
   }
   // Each path end gets an end node of its own, so arrows don't cross the diagram to reach one.
   let ends = 0;
@@ -191,10 +196,45 @@ export function coverageDiagram(
     }
     lines.push(`  ${ids.get(edge.from)} ${arrow}${label} ${to}`);
   }
-  lines.push(
-    '  classDef covered fill:#dafbe1,stroke:#1a7f37,color:#1f2328',
-    '  classDef uncovered fill:#ffebe9,stroke:#cf222e,color:#1f2328,stroke-dasharray:5 3',
-  );
+  lines.push(...runs.map((run) => `  classDef ${run} ${RUN_STYLES[run]}`));
   if (ends > 0) lines.push('  classDef stop fill:#eaeef2,stroke:#59636e,color:#1f2328');
   return lines.join('\n');
+}
+
+/**
+ * A Mermaid flowchart of the Flow, each element marked as run by a test or not, for a pull
+ * request comment or job summary. Elements are marked with an icon as well as a color, so the
+ * diagram reads without color. Undefined when the Flow has more than `max` elements.
+ */
+export function coverageDiagram(
+  graph: FlowDiagramGraph,
+  coveredElementNames: readonly string[],
+  max = MAX_DIAGRAM_ELEMENTS,
+): string | undefined {
+  // FlowElementTestCoverage reports element names in lower case.
+  const covered = new Set(coveredElementNames.map((name) => name.toLowerCase()));
+  return drawDiagram(graph, (name) => (covered.has(name) ? 'covered' : 'uncovered'), ['covered', 'uncovered'], max);
+}
+
+/**
+ * A Mermaid flowchart of the Flow as one test sees it, for a developer writing that test: each
+ * element marked ✅ when this test runs it, 🔷 when only other tests do, and ❌ when no test does.
+ * `thisTest` is the elements the test ran (`getTestMethodCoverage`), `allTests` the elements any test
+ * ran (`getFlowCoverage`); names are compared without case. Undefined when the Flow has more than
+ * `max` elements.
+ */
+export function testCoverageDiagram(
+  graph: FlowDiagramGraph,
+  thisTest: readonly string[],
+  allTests: readonly string[],
+  max = MAX_DIAGRAM_ELEMENTS,
+): string | undefined {
+  const mine = new Set(thisTest.map((name) => name.toLowerCase()));
+  const any = new Set(allTests.map((name) => name.toLowerCase()));
+  return drawDiagram(
+    graph,
+    (name) => (mine.has(name) ? 'covered' : any.has(name) ? 'other' : 'uncovered'),
+    ['covered', 'other', 'uncovered'],
+    max,
+  );
 }
