@@ -40,6 +40,7 @@ describe('describeObject', () => {
 describe('package entry point', () => {
   it('exports the programmatic API', () => {
     expect(Object.keys(api).sort()).toEqual([
+      'ALERT_KINDS',
       'COUNTED_PROCESS_TYPES',
       'COVERAGE_FORMATS',
       'DEFAULT_THRESHOLD',
@@ -56,6 +57,7 @@ describe('package entry point', () => {
       'collectChangedFlows',
       'coverageDiagram',
       'dataQuery',
+      'describeAlert',
       'describeLedgerEvent',
       'describeObject',
       'diagramGraphFromMetadata',
@@ -75,6 +77,7 @@ describe('package entry point', () => {
       'historyMarkdown',
       'isCountedProcessType',
       'ledgerOrgIds',
+      'matchAlerts',
       'metadataRead',
       'parseFlowXml',
       'parseIgnoreFile',

@@ -19,7 +19,13 @@
 #          uses: ./.github/workflows/flow-coverage-snapshot.yml
 #          secrets: inherit
 #   4. If branch protection stops the workflow pushing to the default branch, push to a branch of
-#      its own instead: check it out in the first step and push to it in the last.
+#      its own instead: check it out in the first step and push to it in the commit step.
+#   5. Optional: to get alerts in Slack, add an incoming webhook URL as the secret SLACK_WEBHOOK_URL.
+#      Without it, alerts still fail the job, which GitHub can notify you about.
+#
+# After committing the snapshot, the job fails when the snapshot lost coverage, lowered org-wide
+# coverage, or activated an untested Flow (`history --fail-on`), or when the org drifted from the
+# checked-out source (`drift --fail-on-drift`). Change the alerts in the last step to suit each org.
 #
 # A snapshot records the coverage the org has at that moment. It doesn't run Apex tests: coverage
 # is recorded when tests run with --code-coverage, such as in each deploy.
@@ -110,3 +116,33 @@ jobs:
           # Another run may have committed since this one checked out.
           git pull --rebase
           git push
+
+      # Runs after the commit, so an alert never stops the snapshot being saved.
+      - name: Alert on lost coverage and drift
+        env:
+          ORG: ${{ matrix.org }}
+          ORG_ID: ${{ steps.snapshot.outputs.org-id }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          alerts=0
+          # Only the latest change can alert: the one this run's snapshot made.
+          sf flowcov history --org-id "$ORG_ID" --json \
+            --fail-on coverage-lost --fail-on coverage-dropped --fail-on untested-activation > history.json || alerts=1
+          # Compares the org with the checked-out source: drop this for orgs not deployed from it.
+          sf flowcov drift --org-id "$ORG_ID" --fail-on-drift --json > drift.json || alerts=1
+          if [ "$alerts" = 0 ]; then
+            echo "No alerts."
+            exit 0
+          fi
+          text=$(jq -r -s --arg org "$ORG" --arg url "$RUN_URL" '
+            "Flow coverage alerts for \($org): \($url)\n"
+            + ([.[0].result.alerts[]? | "• \(.alert): \(.event.flowName // "org-wide coverage")"] | join("\n"))
+            + "\n"
+            + ([.[1].result.flows[]? | select(.status != "matches" and .status != "unknown") | "• drift: \(.flowName) (\(.status))"] | join("\n"))
+          ' history.json drift.json)
+          echo "$text"
+          if [ -n "$SLACK_WEBHOOK_URL" ]; then
+            jq -n --arg text "$text" '{text: $text}' | curl -sS -X POST -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL"
+          fi
+          exit 1

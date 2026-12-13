@@ -1,3 +1,5 @@
+export type { Alert, AlertKind } from './core/alerts.js';
+export { ALERT_KINDS, matchAlerts } from './core/alerts.js';
 export { apexClassMetaXml, apexTestClassName, generateApexTest } from './core/apexTemplate.js';
 export type { FlowDiagramEdge, FlowDiagramGraph, FlowDiagramNode } from './core/coverageDiagram.js';
 export { coverageDiagram, diagramGraphFromMetadata } from './core/coverageDiagram.js';
@@ -12,7 +14,7 @@ export { COUNTED_PROCESS_TYPES, DEFAULT_THRESHOLD, isCountedProcessType } from '
 export { parseFlowXml } from './core/flowXml.js';
 export type { GateCandidate, GateOptions } from './core/gate.js';
 export { collectChangedFlows, evaluateGate } from './core/gate.js';
-export { describeLedgerEvent, historyMarkdown } from './core/history.js';
+export { describeAlert, describeLedgerEvent, historyMarkdown } from './core/history.js';
 export type {
   FlowVersionAudit,
   LedgerFlow,

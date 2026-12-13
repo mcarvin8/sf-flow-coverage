@@ -1,7 +1,14 @@
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { describeLedgerEvent, formatSnapshotTime, historyLines, historyMarkdown } from '../../src/core/history.js';
+import { matchAlerts } from '../../src/core/alerts.js';
+import {
+  describeAlert,
+  describeLedgerEvent,
+  formatSnapshotTime,
+  historyLines,
+  historyMarkdown,
+} from '../../src/core/history.js';
 import { readSnapshots } from '../../src/core/ledger.js';
 import { diffLedger } from '../../src/core/ledgerDiff.js';
 
@@ -18,6 +25,9 @@ describe('describeLedgerEvent', () => {
       'New was activated as version 1 (saved by Ada on 2026-12-13).',
     );
     expect(describeLedgerEvent({ kind: 'flow-activated', flowName: 'New' })).toBe('New was activated as version ?.');
+    expect(describeLedgerEvent({ kind: 'flow-activated', flowName: 'New', versionNumber: 1, untested: true })).toBe(
+      'New was activated as version 1, with no Apex test running it.',
+    );
     expect(describeLedgerEvent({ kind: 'flow-deactivated', flowName: 'Gone', versionNumber: 4 })).toBe(
       'Gone is no longer active (it was version 4).',
     );
@@ -97,5 +107,22 @@ describe('history output on a real ledger', () => {
 
     const changed = diffLedger([first, { ...again, summary: { ...first.summary, coveragePercent: 70 } }]);
     expect(historyLines([first, again], changed)[2]).toBe('2026-12-14 00:00:00 UTC (scheduled)');
+  });
+});
+
+describe('alerts in the history', () => {
+  it("lists the latest change's alerts first in the Markdown, and words each one", async () => {
+    const snapshots = await readSnapshots(LEDGER, ORG);
+    const diffs = diffLedger(snapshots);
+    const alerts = matchAlerts(diffs[diffs.length - 1], ['coverage-lost']);
+    expect(describeAlert(alerts[0])).toBe(
+      'coverage-lost: Flowcov_Contact_Full lost its coverage: no Apex test has run the new version yet, since Salesforce deletes coverage when a Flow is saved.',
+    );
+    const markdown = historyMarkdown(snapshots, diffs, alerts);
+    expect(markdown).toContain(
+      '> [!CAUTION]\n> 1 alert(s) in the latest change:\n> - coverage-lost: `Flowcov_Contact_Full` lost',
+    );
+    expect(markdown.indexOf('[!CAUTION]')).toBeLessThan(markdown.indexOf('### '));
+    expect(historyMarkdown(snapshots, diffs)).not.toContain('CAUTION');
   });
 });

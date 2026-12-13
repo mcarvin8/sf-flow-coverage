@@ -168,6 +168,8 @@ Done: `schemas/flow-ledger-snapshot.v1.json` (JSON Schema, shipped in the npm pa
 
 `--fail-on <event kinds>` on `history` (and later `drift`), so a CI job fails, or notifies, when coverage is lost, an untested Flow is activated, or an org drifts from git. The CI example posts the Markdown to Slack or Microsoft Teams through a webhook; built-in integrations can wait.
 
+Done: `history --fail-on coverage-lost|coverage-dropped|untested-activation|version-changed|flow-activated|flow-deactivated` checks the latest change only (so an old event doesn't fail every run), exits with code 1, and lists the alerts as warnings, at the top of the Markdown, and in `--json` (`alerts`). `flow-activated` events now say when the Flow is `untested`. The snapshot workflow example alerts after committing: `history --fail-on` and `drift --fail-on-drift`, a Slack message built from their `--json` when `SLACK_WEBHOOK_URL` is set, then a failed job. Possible next steps: Microsoft Teams in the example, and built-in notification commands if teams ask.
+
 ### 39. Dashboard
 
 `sf flowcov dashboard --ledger-dir … --output-dir site/` writes a static HTML page from the ledger: each org's coverage over time, recent events, the latest drift, and each Flow's history. Published with GitHub Pages from the snapshot workflow, so there's still no server.

@@ -1,3 +1,4 @@
+import type { Alert } from './alerts.js';
 import type { LedgerSnapshot } from './ledger.js';
 import type { LedgerDiff, LedgerEvent } from './ledgerDiff.js';
 
@@ -28,7 +29,7 @@ export function describeLedgerEvent(event: LedgerEvent, name: NameStyle = plain)
     case 'coverage-percent-changed':
       return `Org-wide Flow coverage went from ${event.from}% to ${event.to}%.`;
     case 'flow-activated':
-      return `${name(event.flowName)} was activated as ${version(event.versionNumber)}${savedBy(event)}.`;
+      return `${name(event.flowName)} was activated as ${version(event.versionNumber)}${event.untested ? ', with no Apex test running it' : ''}${savedBy(event)}.`;
     case 'flow-deactivated':
       return `${name(event.flowName)} is no longer active (it was ${version(event.versionNumber)}).`;
     case 'version-changed': {
@@ -76,12 +77,25 @@ export function historyLines(snapshots: LedgerSnapshot[], diffs: LedgerDiff[]): 
   return lines;
 }
 
+/** One alert as a sentence: which alert, then the event. */
+export function describeAlert(alert: Alert, name: NameStyle = plain): string {
+  return `${alert.alert}: ${describeLedgerEvent(alert.event, name)}`;
+}
+
 /**
  * The history as Markdown, for a pull request comment or a GitHub job summary
- * (`$GITHUB_STEP_SUMMARY`), newest change first.
+ * (`$GITHUB_STEP_SUMMARY`), newest change first. Alerts from the latest change come first.
  */
-export function historyMarkdown(snapshots: LedgerSnapshot[], diffs: LedgerDiff[]): string {
+export function historyMarkdown(snapshots: LedgerSnapshot[], diffs: LedgerDiff[], alerts: Alert[] = []): string {
   const lines = ['## Flow coverage history', '', `Org ${code(snapshots[0].org.orgId)}. ${overview(snapshots)}`, ''];
+  if (alerts.length > 0) {
+    lines.push(
+      '> [!CAUTION]',
+      `> ${alerts.length} alert(s) in the latest change:`,
+      ...alerts.map((alert) => `> - ${describeAlert(alert, code)}`),
+      '',
+    );
+  }
   const changed = changes(diffs);
   if (changed.length === 0) lines.push('No changes between snapshots.', '');
   for (const diff of changed) {

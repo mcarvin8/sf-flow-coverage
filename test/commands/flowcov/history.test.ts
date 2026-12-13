@@ -25,11 +25,13 @@ describe('flowcov history', { timeout: 30_000 }, () => {
     $$.init();
     ux = stubSfCommandUx($$.SANDBOX);
     dir = mkdtempSync(join(tmpdir(), 'sf-flow-coverage-history-'));
+    process.exitCode = undefined;
   });
 
   afterEach(() => {
     $$.restore();
     rmSync(dir, { recursive: true, force: true });
+    process.exitCode = undefined;
   });
 
   it("shows the ledger's only org without --org-id", async () => {
@@ -37,7 +39,35 @@ describe('flowcov history', { timeout: 30_000 }, () => {
     expect(result.orgId).toBe(ORG);
     expect(result.snapshots).toBe(6);
     expect(result.diffs).toHaveLength(5);
+    expect(result.alerts).toEqual([]);
     expect(logged()).toContain('2026-12-13 01:05:00 UTC (manual, commit 7c0ad78)');
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('fails on alerts in the latest change only, with --fail-on', async () => {
+    // The latest change is the hotfix: coverage lost and dropped. Older changes don't alert.
+    const result = await FlowcovHistory.run([
+      '--ledger-dir',
+      LEDGER,
+      '--fail-on',
+      'coverage-lost',
+      '--fail-on',
+      'coverage-dropped',
+    ]);
+    expect(result.alerts.map((a) => a.alert)).toEqual(['coverage-dropped', 'coverage-lost']);
+    expect(process.exitCode).toBe(1);
+    expect(ux.warn.getCalls().flatMap((c: { args: unknown[] }) => c.args)).toEqual([
+      'coverage-dropped: Org-wide Flow coverage went from 100% to 66.7%.',
+      expect.stringContaining('coverage-lost: Flowcov_Contact_Full lost its coverage'),
+    ]);
+
+    process.exitCode = undefined;
+    const quiet = await FlowcovHistory.run(['--ledger-dir', LEDGER, '--fail-on', 'untested-activation']);
+    expect(quiet.alerts).toEqual([]);
+    expect(process.exitCode).toBeUndefined();
+
+    await FlowcovHistory.run(['--ledger-dir', LEDGER, '--fail-on', 'coverage-lost', '--output-format', 'markdown']);
+    expect(logged()).toContain('> [!CAUTION]');
   });
 
   it('prints Markdown, and picks an org with --org-id', async () => {
@@ -54,7 +84,7 @@ describe('flowcov history', { timeout: 30_000 }, () => {
     mkdirSync(join(dir, ORG));
     writeFileSync(join(dir, ORG, 'only.json'), JSON.stringify({ schemaVersion: 1, takenAt: 'x' }));
     const result = await FlowcovHistory.run(['--ledger-dir', dir]);
-    expect(result).toEqual({ orgId: ORG, snapshots: 1, diffs: [] });
+    expect(result).toEqual({ orgId: ORG, snapshots: 1, diffs: [], alerts: [] });
     expect(logged()).toContain('The ledger has 1 snapshot(s) of org 00Dgw000004j566EAA. History needs at least two');
     await expect(FlowcovHistory.run(['--ledger-dir', dir, '--org-id', '00DMISSING'])).rejects.toThrow(
       'The ledger has no snapshots of org 00DMISSING.',
