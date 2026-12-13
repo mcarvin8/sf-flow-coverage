@@ -1,7 +1,7 @@
 {
   "name": "sf-flow-coverage",
   "description": "Flow test coverage for Salesforce: get ready to deploy Flows as active, gate coverage per Flow in pull requests, and keep a coverage history with alerts, drift from git, and a dashboard.",
-  "version": "0.15.1",
+  "version": "0.16.0",
   "dependencies": {
     "@oclif/core": "5.1.12",
     "@salesforce/core": "9.6.0",
