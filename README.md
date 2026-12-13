@@ -229,17 +229,81 @@ sf flowcov history                                              # the ledger's o
 sf flowcov history --org-id 00D5g000000AbCdEAK --output-format markdown >> "$GITHUB_STEP_SUMMARY"
 ```
 
+`sf flowcov drift` checks whether an org runs what's in source: it compares the org's latest snapshot with the project's Flow files and lists each Flow that differs (such as a change made in the org, or a hotfix that was never committed), is active with no source file, or is `Active` in source but not active in the org. With `--compare-org-id`, it compares two orgs' latest snapshots instead, such as UAT with production. `--fail-on-drift` exits with code 1, for CI:
+
+```bash
+sf flowcov drift --fail-on-drift                                  # the ledger's only org against ./
+sf flowcov drift --org-id 00D5g000000AbCdEAK --compare-org-id 00D7x000000XyZwEAA
+```
+
 To collect history, take a snapshot on a schedule and after each deploy, and commit it: [docs/ci/github-actions-snapshot.yml](docs/ci/github-actions-snapshot.yml) is a GitHub Actions workflow to copy that does both for each org. The file format is a published contract, so other tools can read and write the ledger too: see [docs/ledger.md](docs/ledger.md) and the [JSON Schema](schemas/flow-ledger-snapshot.v1.json).
 
 ## CLI Command Reference
 
 <!-- commands -->
+* [`sf flowcov drift`](#sf-flowcov-drift)
 * [`sf flowcov gate`](#sf-flowcov-gate)
 * [`sf flowcov history`](#sf-flowcov-history)
 * [`sf flowcov readiness`](#sf-flowcov-readiness)
 * [`sf flowcov scaffold`](#sf-flowcov-scaffold)
 * [`sf flowcov snapshot`](#sf-flowcov-snapshot)
 * [`sf flowcov transform`](#sf-flowcov-transform)
+
+## `sf flowcov drift`
+
+Check whether an org runs the Flows in source, or the same Flows as another org, from the ledger.
+
+```
+USAGE
+  $ sf flowcov drift [--json] [--flags-dir <value>] [-l <value>] [--org-id <value>] [-d <value>] [--compare-org-id
+    <value>] [--fail-on-drift] [--output-format human|markdown]
+
+FLAGS
+  -d, --project-dir=<value>     [default: .] Salesforce DX project whose Flow files are compared with the org.
+  -l, --ledger-dir=<value>      [default: flow-ledger] Ledger folder that `sf flowcov snapshot` writes to.
+      --compare-org-id=<value>  ID of another org in the ledger to compare with, instead of the project's Flow files.
+      --fail-on-drift           Exit with code 1 when a Flow differs or is active on only one side.
+      --org-id=<value>          ID of the org to check, the name of its folder in the ledger. Needed when the ledger
+                                holds more than one org.
+      --output-format=<option>  [default: human] Format of the report printed to standard output.
+                                <options: human|markdown>
+
+GLOBAL FLAGS
+  --flags-dir=<value>  Import flag values from a directory.
+  --json               Format output as json.
+
+DESCRIPTION
+  Check whether an org runs the Flows in source, or the same Flows as another org, from the ledger.
+
+  Compares an org's latest snapshot in the ledger with the Flow files in --project-dir: each Flow either matches,
+  differs (the org runs content that isn't in source, such as a change made in the org or a hotfix that was never
+  committed), is active in the org with no source file, or is Active in a source file but not active in the org. Draft
+  and Obsolete source files aren't expected to be active, and managed package Flows are left out, since they have no
+  source in the project.
+
+  With --compare-org-id, it compares the org's latest snapshot with another org's instead, such as UAT with production:
+  Flows that differ, and Flows active in only one of them.
+
+  Content is compared by the hash `sf flowcov snapshot` records, which is the same for a source file and the org version
+  deployed from it, so it ignores canvas positions and other differences that don't change what the Flow does. A
+  snapshot taken with --no-fingerprints has no hashes to compare. It reads only the ledger and the project's files, so
+  it needs no org login. Pass --fail-on-drift to exit with code 1 when anything drifted, for CI.
+
+EXAMPLES
+  Check whether the ledger's only org runs what's in this project:
+
+    $ sf flowcov drift
+
+  Fail a CI job when production drifted from source:
+
+    $ sf flowcov drift --org-id 00D5g000000AbCdEAK --fail-on-drift
+
+  Compare UAT with production, as Markdown for a job summary:
+
+    $ sf flowcov drift --org-id 00D5g000000AbCdEAK --compare-org-id 00D7x000000XyZwEAA --output-format markdown
+```
+
+_See code: [src/commands/flowcov/drift.ts](https://github.com/mcarvin8/sf-flow-coverage/blob/main/src/commands/flowcov/drift.ts)_
 
 ## `sf flowcov gate`
 

@@ -49,7 +49,7 @@ Each Flow:
 
 The fingerprint is built the same way from a source `.flow-meta.xml` file and from the org's `Flow.Metadata`: elements and properties in a canonical form, with canvas positions, defaults, and other differences between the two formats left out. So an org's `fingerprintHash` equals the hash of the source file it was deployed from. A Flow whose hash doesn't match the file in git is running something else, such as a change made in the org or a hotfix that was never committed.
 
-To compute it for a source file, use the package's API:
+`sf flowcov drift` uses this to compare an org with the project's Flow files, or two orgs with each other. To compute it for a source file yourself, use the package's API:
 
 ```ts
 import { readFile } from 'node:fs/promises';

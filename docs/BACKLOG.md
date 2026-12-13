@@ -147,6 +147,8 @@ Done: `sf flowcov snapshot` writes `<ledger-dir>/<org ID>/<time>.json` (schema v
 
 Hash each source `.flow-meta.xml` the same way as the snapshot, and compare with an org's latest snapshot: Flows whose active version isn't the content in git, Flows in git that aren't active in the org, and active Flows with no source file. Also compare two orgs' latest snapshots (UAT against production). Exits non-zero on drift with a flag, for CI.
 
+Done: `sf flowcov drift` compares an org's latest snapshot with the Flow files in `--project-dir` (matches, differs, active with no source file, `Active` in source but not active in the org; Draft and Obsolete files and managed package Flows left out), or with another org's latest snapshot (`--compare-org-id`). `--fail-on-drift` exits with code 1, and `--output-format markdown` prints a report for a job summary. It reads only the ledger and source, so it needs no org login. Snapshots taken with `--no-fingerprints` can't be compared and say so.
+
 ### 35. Activation and coverage history reports
 
 From consecutive snapshots of one org: when each Flow's active version changed and who saved it, coverage gained or lost per Flow (including coverage lost because a Flow was saved as a new version), and the org-wide percentage over time. Markdown output, like `readiness` and `gate`.

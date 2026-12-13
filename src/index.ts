@@ -3,6 +3,8 @@ export type { FlowDiagramEdge, FlowDiagramGraph, FlowDiagramNode } from './core/
 export { coverageDiagram, diagramGraphFromMetadata } from './core/coverageDiagram.js';
 export type { CoverageFormat } from './core/coverageFormats.js';
 export { COVERAGE_FORMATS, formatCoverage } from './core/coverageFormats.js';
+export type { DriftAgainst, DriftFlow, DriftResult, DriftStatus, SourceFlow } from './core/drift.js';
+export { driftBetweenOrgs, driftFromSource, driftMarkdown, readSourceFlows } from './core/drift.js';
 export type { Exclusion } from './core/exclusions.js';
 export { findExclusion, IGNORE_FILE, parseIgnoreFile, readIgnoreFile } from './core/exclusions.js';
 export type { DataQuery, MetadataRead } from './core/flowSettings.js';
@@ -25,6 +27,7 @@ export {
   fingerprintHashFromXml,
   flowVersionAudit,
   LEDGER_SCHEMA_VERSION,
+  ledgerOrgIds,
   readSnapshots,
   SNAPSHOT_TRIGGERS,
   snapshotPath,
