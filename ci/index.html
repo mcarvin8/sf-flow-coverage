@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CI setup · sf-flow-coverage</title>
+<meta name="description" content="GitHub Actions workflows for Salesforce Flow test coverage: a pull request gate for changed Flows, a coverage ledger with alerts and a dashboard, a weekly readiness report, and Flow coverage in SonarQube.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="sf-flow-coverage">
+<meta property="og:title" content="Flow test coverage in CI">
+<meta property="og:description" content="Gate changed Flows in pull requests, keep a coverage ledger with alerts, and report Flow coverage in SonarQube.">
+<meta property="og:url" content="https://mcarvin8.github.io/sf-flow-coverage/ci/">
+<meta property="og:image" content="https://mcarvin8.github.io/sf-flow-coverage/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:alt" content="sf-flow-coverage: Flow test coverage for Salesforce">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://mcarvin8.github.io/sf-flow-coverage/ci/">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<nav class="top"><a class="brand" href="../">sf-flow-coverage</a><a href="../coverage/">How coverage works</a><a href="./" aria-current="page">CI setup</a><a href="https://github.com/mcarvin8/sf-flow-coverage#cli-command-reference">Commands</a><a href="https://github.com/mcarvin8/sf-flow-coverage">GitHub</a></nav>
+<main class="prose">
+  <h1>CI setup</h1>
+  <p class="sub">Three GitHub Actions workflows to copy into your Salesforce DX repository, and how to report Flow coverage in
+    SonarQube. Each workflow file starts with its setup steps.</p>
+
+  <p>Every workflow signs in with an org's SFDX auth URL, saved as a repository secret. Get it with:</p>
+  <pre><code>sf org auth show-sfdx-auth-url --target-org &lt;alias&gt; --json   # result.sfdxAuthUrl</code></pre>
+
+  <h2 id="gate">Pull request gate</h2>
+  <p>Fails a pull request when an active autolaunched Flow or process it changes has no Apex test. Changed screen Flows get
+    <code>REVIEW</code> instead, since Apex can't run them. Order matters, because the gate reads coverage from the org:</p>
+  <ol class="steps">
+    <li>Deploy the branch to a sandbox or scratch org.</li>
+    <li>Run Apex tests there with <code>sf apex run test --code-coverage</code>.</li>
+    <li>Run the gate against that org.</li>
+  </ol>
+  <pre><code>sf flowcov gate --target-org ci-sandbox --from origin/main --to HEAD --output-format markdown &gt;&gt; "$GITHUB_STEP_SUMMARY"</code></pre>
+  <p>The Markdown report draws each Flow that tests only partly run as a Mermaid diagram, marking each element ✅ or ❌, so a
+    reviewer can see which decision outcome or fault path still needs a test. To skip step 2, save the deployment result and pass
+    it with <code>--deploy-result</code>.</p>
+  <p>To leave out Flows your team has chosen not to test yet, list them in a <code>.flowcovignore</code> file:</p>
+  <pre><code># Deferred until the Q3 rewrite
+Legacy_*
+Close_Old_Cases  # replaced by Case_Closure next release
+force-app/main/legacy/</code></pre>
+  <p><a href="https://github.com/mcarvin8/sf-flow-coverage/blob/main/docs/ci/github-actions-gate.yml">github-actions-gate.yml</a>
+    checks out full git history (the gate needs the merge base), runs the steps in order, and posts the report as a pull request
+    comment and in the job summary. Secret: <code>SFDX_AUTH_URL_CI</code>.</p>
+
+  <h2 id="snapshot">Coverage ledger, alerts and dashboard</h2>
+  <p>Salesforce deletes a Flow version's coverage when the Flow is saved. This workflow keeps the history: on a schedule and after
+    each deploy, it saves a snapshot of each org's active Flows and their coverage to <code>flow-ledger/</code> and commits it.</p>
+  <pre><code>sf flowcov snapshot --target-org prod --trigger ci
+sf flowcov history --fail-on coverage-lost --fail-on untested-activation
+sf flowcov drift --fail-on-drift
+sf flowcov dashboard</code></pre>
+  <p>The job fails, and posts to Slack if you add a webhook, when a snapshot lost coverage, lowered it, activated an untested Flow,
+    or found drift from the checked-out source. Deploys don't record Flow coverage, so after a deploy it runs the org's local tests
+    with <code>--code-coverage</code> before the snapshot.</p>
+  <p class="callout">The dashboard names every Flow and who last saved it. It's kept as a build artifact; publishing it with GitHub
+    Pages is opt-in (repository variable <code>FLOWCOV_PUBLISH_DASHBOARD</code>), and Pages sites are public unless your GitHub
+    plan offers private Pages.</p>
+  <p><a href="https://github.com/mcarvin8/sf-flow-coverage/blob/main/docs/ci/github-actions-snapshot.yml">github-actions-snapshot.yml</a>.
+    Secrets: one auth URL per org, such as <code>SFDX_AUTH_URL_PROD</code>, and optionally <code>SLACK_WEBHOOK_URL</code>. The
+    ledger's file format is a published contract: see <a href="https://github.com/mcarvin8/sf-flow-coverage/blob/main/docs/ledger.md">the
+    ledger</a> and its <a href="https://github.com/mcarvin8/sf-flow-coverage/blob/main/schemas/flow-ledger-snapshot.v1.json">JSON
+    Schema</a>.</p>
+
+  <h2 id="readiness">Weekly readiness report</h2>
+  <p>Runs production's Apex tests, then reports how close production is to deploying processes and flows as active, and which
+    uncovered Flows changed most in git.</p>
+  <pre><code>sf flowcov readiness --target-org prod --since "6 months ago" --fail-if-not-ready --output-format markdown &gt;&gt; "$GITHUB_STEP_SUMMARY"</code></pre>
+  <p><a href="https://github.com/mcarvin8/sf-flow-coverage/blob/main/docs/ci/github-actions-readiness.yml">github-actions-readiness.yml</a>
+    runs Mondays at 06:00 UTC. Secret: <code>SFDX_AUTH_URL_PROD</code>, for a user that can run Apex tests. It fails the job below the
+    threshold; remove <code>--fail-if-not-ready</code> to only report.</p>
+
+  <h2 id="sonarqube">Flow coverage in SonarQube</h2>
+  <p><code>sf flowcov transform</code> writes Flow coverage as files coverage tools read. Each executable element becomes one line
+    of its <code>.flow-meta.xml</code> file, so a Flow's line coverage equals its element coverage.</p>
+  <div class="scroll"><table>
+    <tr><th><code>--format</code></th><th>File</th><th>Read by</th></tr>
+    <tr><td><code>sonar</code></td><td><code>flow-coverage-sonar.xml</code></td><td>SonarQube <code>sonar.coverageReportPaths</code></td></tr>
+    <tr><td><code>cobertura</code></td><td><code>flow-coverage-cobertura.xml</code></td><td>GitLab, Azure DevOps, Codecov</td></tr>
+    <tr><td><code>lcov</code></td><td><code>flow-coverage.info</code></td><td>Codecov, Coveralls, most lcov tools</td></tr>
+  </table></div>
+  <p>Salesforce's code coverage JSON has Apex only, so convert it with
+    <a href="https://github.com/mcarvin8/apex-code-coverage-transformer">apex-code-coverage-transformer</a> and give SonarQube
+    both files:</p>
+  <pre><code>sf apex run test --test-level RunLocalTests --code-coverage --result-format json --output-dir coverage --wait 60 --target-org ci-sandbox
+sf acc-transformer transform -j coverage/test-result-codecoverage.json -r coverage/apex-coverage-sonar.xml -f sonar
+sf flowcov transform --target-org ci-sandbox --format sonar   # writes coverage/flow-coverage-sonar.xml</code></pre>
+  <pre><code># sonar-project.properties
+sonar.inclusions=**/*.cls,**/*.trigger,**/*.flow-meta.xml
+sonar.coverageReportPaths=coverage/apex-coverage-sonar.xml,coverage/flow-coverage-sonar.xml</code></pre>
+  <p>The Flow files must be indexed for SonarQube to import their coverage. Codecov, GitLab and Azure DevOps take several Cobertura
+    or lcov files the same way.</p>
+
+  <footer>
+    <p><a href="../">sf-flow-coverage</a> &middot;
+      <a href="https://github.com/mcarvin8/sf-flow-coverage">GitHub</a> &middot;
+      <a href="https://www.npmjs.com/package/sf-flow-coverage">npm</a> &middot;
+      <a href="https://github.com/mcarvin8/sf-flow-coverage/issues">Issues</a></p>
+  </footer>
+</main>
+</body>
+</html>

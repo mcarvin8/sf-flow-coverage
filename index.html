@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sf-flow-coverage: Flow test coverage for Salesforce</title>
+<meta name="description" content="sf-flow-coverage is a Salesforce CLI plugin for Flow test coverage: get your org ready to deploy processes and flows as active, gate every changed Flow in pull requests, and keep the coverage history Salesforce deletes.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="sf-flow-coverage">
+<meta property="og:title" content="sf-flow-coverage: Flow test coverage for Salesforce">
+<meta property="og:description" content="Get ready to deploy Flows as active, keep every changed Flow covered, and keep the coverage history Salesforce deletes.">
+<meta property="og:url" content="https://mcarvin8.github.io/sf-flow-coverage/">
+<meta property="og:image" content="https://mcarvin8.github.io/sf-flow-coverage/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:alt" content="sf-flow-coverage: Flow test coverage for Salesforce">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://mcarvin8.github.io/sf-flow-coverage/">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<nav class="top"><a class="brand" href="./">sf-flow-coverage</a><a href="coverage/">How coverage works</a><a href="ci/">CI setup</a><a href="https://github.com/mcarvin8/sf-flow-coverage#cli-command-reference">Commands</a><a href="https://github.com/mcarvin8/sf-flow-coverage">GitHub</a></nav>
+<main>
+  <section class="hero">
+    <h1>sf-flow-coverage</h1>
+    <p class="tagline">Flow test coverage for Salesforce: get ready to deploy Flows as active, keep every change covered, and keep
+      the coverage history Salesforce deletes.</p>
+    <div class="actions">
+      <a class="btn primary" href="#install">Get started</a>
+      <a class="btn" href="coverage/">How coverage works</a>
+      <a class="btn" href="ci/">CI setup</a>
+      <a class="btn" href="https://github.com/mcarvin8/sf-flow-coverage">GitHub</a>
+      <span class="version" id="version"></span>
+    </div>
+    <div class="tiles" id="stats">
+      <div class="tile"><a href="coverage/">
+        <div class="label">Coverage production requires</div>
+        <div class="value">75%</div>
+        <div class="note">To deploy processes and flows as active</div>
+      </a></div>
+      <div class="tile"><a href="https://www.npmjs.com/package/sf-flow-coverage">
+        <div class="label">Latest release</div>
+        <div class="value" id="npm-version">&mdash;</div>
+        <div class="note">On npm</div>
+      </a></div>
+      <div class="tile"><a href="https://www.npmjs.com/package/sf-flow-coverage">
+        <div class="label">Downloads</div>
+        <div class="value" id="npm-downloads">&mdash;</div>
+        <div class="note">Last 30 days</div>
+      </a></div>
+    </div>
+  </section>
+
+  <h2>The problem</h2>
+  <div class="prose">
+    <p>Most production orgs deploy Flows as inactive and activate them by hand. Turning on
+      <strong>Deploy processes and flows as active</strong> requires 75% Apex test coverage across every active autolaunched
+      Flow and process, and few teams know how far they are from that bar.</p>
+    <p>Once the setting is on, Salesforce only checks the org-wide total, so a single Flow with no tests can still go live. And
+      Salesforce keeps no history: it deletes a Flow version's test coverage as soon as someone saves the Flow, and nothing tells
+      you whether production runs the Flows that are in git.</p>
+  </div>
+
+  <h2>One plugin for the whole lifecycle</h2>
+  <div class="stages">
+    <div class="stage" style="--c: var(--s1)">
+      <div class="step">1 · Get ready</div>
+      <h3>See the gap, then close it</h3>
+      <p>Org-wide coverage against the threshold, which Flows to cover first, starter Apex tests for uncovered Flows, and manual
+        test plans for screen Flows.</p>
+      <div class="cmds"><code>readiness</code> <code>scaffold</code></div>
+    </div>
+    <div class="stage" style="--c: var(--s2)">
+      <div class="step">2 · Keep changes covered</div>
+      <h3>Gate every pull request</h3>
+      <p>Fail a pull request when a Flow it changes has no Apex test, with a diagram of the elements tests still miss.</p>
+      <div class="cmds"><code>gate</code></div>
+    </div>
+    <div class="stage" style="--c: var(--s3)">
+      <div class="step">3 · Track over time</div>
+      <h3>Keep the history Salesforce deletes</h3>
+      <p>A coverage ledger in your own repository, alerts when coverage is lost, drift from git and between orgs, and an HTML
+        dashboard.</p>
+      <div class="cmds"><code>snapshot</code> <code>history</code> <code>drift</code> <code>dashboard</code></div>
+    </div>
+    <div class="stage" style="--c: var(--text-2)">
+      <div class="step">4 · Report</div>
+      <h3>Flow coverage next to Apex</h3>
+      <p>Flow coverage as SonarQube, Cobertura and lcov reports, for SonarQube, GitLab, Azure DevOps and Codecov.</p>
+      <div class="cmds"><code>transform</code></div>
+    </div>
+  </div>
+  <p class="muted">It all runs from the Salesforce CLI and in CI. The history lives in your repository as plain JSON files, with
+    no server.</p>
+
+  <h2 id="install">Install</h2>
+  <pre><code>sf plugins install sf-flow-coverage</code></pre>
+  <p>Requires the <a href="https://developer.salesforce.com/tools/salesforcecli">Salesforce CLI</a> and Node.js 22.22 or later.
+    <code>readiness</code>, <code>gate</code> and <code>transform</code> need an authenticated org; <code>scaffold</code> works
+    without one. No <code>git</code> binary is needed.</p>
+
+  <h2>Quick start</h2>
+  <pre><code># Get ready: run Apex tests so the org's Flow coverage is current, then see the gap
+sf apex run test --test-level RunLocalTests --code-coverage --wait 60 --target-org prod
+sf flowcov readiness --target-org prod --since "6 months ago"
+sf flowcov scaffold --uncovered --target-org prod      # starter Apex tests for every uncovered Flow
+
+# Keep changes covered: in CI, after deploying the branch and running tests
+sf flowcov gate --target-org ci-sandbox --from origin/main --to HEAD
+
+# Track over time: after each deploy and on a schedule, then commit flow-ledger/
+sf flowcov snapshot --target-org prod --trigger ci
+sf flowcov history --fail-on coverage-lost --fail-on untested-activation
+sf flowcov drift --fail-on-drift                        # does prod run what's in git?
+sf flowcov dashboard                                    # writes flow-dashboard/index.html
+
+# Report: Flow coverage in SonarQube, next to your Apex coverage
+sf flowcov transform --target-org ci-sandbox --format sonar</code></pre>
+  <p class="callout">Run Apex tests with <code>--code-coverage</code>. Without it, Salesforce records no Flow coverage, and
+    deployments don't record it either. <a href="coverage/#where">Why this matters</a>.</p>
+
+  <h2>Beyond the CLI</h2>
+  <div class="features two">
+    <div class="feature"><h3>VS Code extension</h3>
+      <p><a href="https://marketplace.visualstudio.com/items?itemName=mcarvin8.sf-flow-coverage-vscode">SF Flow Coverage for VS
+        Code</a> shows, above each <code>@IsTest</code> method, the Flows it runs, and draws a Flow's diagram beside the test with
+        each element marked as run by this test, by other tests, or by none.</p></div>
+    <div class="feature"><h3>AI coding agent skill</h3>
+      <p>Generated tests leave TODOs for what the plugin can't work out. The <code>flowcov-fix-tests</code> skill lets Claude Code,
+        GitHub Copilot or another agent fill them in, run the tests in a sandbox, and report what needs a change in the org.
+        <a href="https://github.com/mcarvin8/sf-flow-coverage#ai-coding-agent-skill">Install it</a>.</p></div>
+    <div class="feature"><h3>Programmatic API</h3>
+      <p>Readiness, snapshots, scaffolding and coverage diagrams are exported from the npm package for your own scripts.
+        <a href="https://github.com/mcarvin8/sf-flow-coverage#programmatic-api">See the API</a>.</p></div>
+    <div class="feature"><h3>Apex coverage too</h3>
+      <p>Salesforce reports Flow and Apex coverage separately.
+        <a href="https://github.com/mcarvin8/apex-code-coverage-transformer">apex-code-coverage-transformer</a> converts the Apex
+        side into the same formats, so one SonarQube project shows both. <a href="ci/#sonarqube">Set it up</a>.</p></div>
+  </div>
+
+  <p>Every flag of every command is in the
+    <a href="https://github.com/mcarvin8/sf-flow-coverage#cli-command-reference">command reference</a>.</p>
+
+  <footer>
+    <p><a href="https://github.com/mcarvin8/sf-flow-coverage">GitHub</a> &middot;
+      <a href="https://www.npmjs.com/package/sf-flow-coverage">npm</a> &middot;
+      <a href="https://github.com/mcarvin8/sf-flow-coverage/blob/main/CHANGELOG.md">Changelog</a> &middot;
+      <a href="https://github.com/mcarvin8/sf-flow-coverage/issues">Issues</a> &middot; MIT license &middot;
+      by <a href="https://mcarvin8.github.io/">Matt Carvin</a></p>
+  </footer>
+</main>
+<script>
+"use strict";
+// Version and downloads come from npm when the page loads, so the page never goes stale.
+(async () => {
+  const get = async (url) => (await fetch(url)).json();
+  const fmt = (n) => (n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));
+  try {
+    const { version } = await get("https://registry.npmjs.org/sf-flow-coverage/latest");
+    document.getElementById("npm-version").textContent = `v${version}`;
+    document.getElementById("version").textContent = `Latest release: v${version}`;
+  } catch (_) {}
+  try {
+    const { downloads } = await get("https://api.npmjs.org/downloads/point/last-month/sf-flow-coverage");
+    if (downloads) document.getElementById("npm-downloads").textContent = fmt(downloads);
+  } catch (_) {}
+})();
+</script>
+</body>
+</html>

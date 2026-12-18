@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Flow coverage works · sf-flow-coverage</title>
+<meta name="description" content="How Salesforce calculates Flow test coverage for Deploy processes and flows as active: which Flows count, the 75% threshold, which version an Apex test runs, and why coverage disappears.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="sf-flow-coverage">
+<meta property="og:title" content="How Salesforce calculates Flow test coverage">
+<meta property="og:description" content="Which Flows count toward Deploy processes and flows as active, how the percentage is calculated, and why coverage disappears.">
+<meta property="og:url" content="https://mcarvin8.github.io/sf-flow-coverage/coverage/">
+<meta property="og:image" content="https://mcarvin8.github.io/sf-flow-coverage/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:alt" content="sf-flow-coverage: Flow test coverage for Salesforce">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://mcarvin8.github.io/sf-flow-coverage/coverage/">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<nav class="top"><a class="brand" href="../">sf-flow-coverage</a><a href="./" aria-current="page">How coverage works</a><a href="../ci/">CI setup</a><a href="https://github.com/mcarvin8/sf-flow-coverage#cli-command-reference">Commands</a><a href="https://github.com/mcarvin8/sf-flow-coverage">GitHub</a></nav>
+<main class="prose">
+  <h1>How Flow coverage works</h1>
+  <p class="sub">How Salesforce decides whether production can deploy processes and flows as active, and how
+    <code>sf-flow-coverage</code> measures the same thing.</p>
+
+  <h2>The formula</h2>
+  <div class="formula"><img src="../assets/flow-coverage-formula.svg"
+    alt="Flow coverage = (C active + C latest) divided by (C active + C latest + U active), at least the threshold (75%)"></div>
+  <div class="scroll"><table>
+    <tr><th>Term</th><th>Counts</th></tr>
+    <tr><td>C<sub>active</sub></td><td>Active versions an Apex test ran</td></tr>
+    <tr><td>C<sub>latest</sub></td><td>Latest inactive versions an Apex test ran</td></tr>
+    <tr><td>U<sub>active</sub></td><td>Active versions no Apex test ran</td></tr>
+  </table></div>
+  <p>Screen Flows, older inactive versions, and latest inactive versions no test ran are left out, so they never lower the
+    percentage. At or above the threshold, Flows can deploy as active.</p>
+  <p><strong>Example.</strong> An org with 8 active Flows that have a test, 2 active Flows without one, and 1 latest inactive
+    version that has a test is at (8 + 1) &divide; (8 + 1 + 2) = <strong>81.8%</strong>.</p>
+
+  <h2 id="counts">Which Flows count</h2>
+  <p>Active Flows with the process types Salesforce counts toward deploy-as-active: autolaunched Flows, including record-triggered,
+    platform event and schedule-triggered Flows, and Process Builder processes. Screen Flows don't count.</p>
+  <p>The percentage counts Flows, not elements: a Flow counts as covered once any Apex test runs it. Element coverage doesn't change
+    the number. <code>readiness</code> still reports it, to show what's untested, and <code>gate</code> can require it with
+    <code>--min-element-coverage</code>. See Salesforce's
+    <a href="https://help.salesforce.com/s/articleView?id=platform.flow_distribute_deploy_active.htm&amp;type=5">Deploy Processes
+    and Flows as Active</a>.</p>
+
+  <h2 id="threshold">The threshold</h2>
+  <p>Production sets the percentage in Setup &gt; Process Automation Settings, next to <strong>Deploy processes and flows as
+    active</strong>. <code>readiness</code> uses 75% unless you pass <code>--threshold</code>, and says so. The setting only affects
+    production, so in a sandbox or scratch org the report points you to production.</p>
+
+  <h2 id="version">Which version a test runs</h2>
+  <p>Apex tests run a Flow's active version, or its latest version when none is active. A Flow deployed inactive therefore gets
+    coverage on that inactive version, which is why C<sub>latest</sub> is in the formula.</p>
+
+  <h2 id="where">Where coverage comes from</h2>
+  <p>When Apex tests run in an org, Salesforce records which Flow versions each test ran in the Tooling API
+    <a href="https://developer.salesforce.com/docs/atlas.en-us.api_tooling.meta/api_tooling/tooling_api_objects_flowtestcoverage.htm"><code>FlowTestCoverage</code></a>
+    object. <code>readiness</code>, <code>gate</code> and <code>transform</code> read it, so run your tests first.</p>
+  <ul>
+    <li><strong>Run tests with <code>--code-coverage</code>.</strong> Without it, <code>sf apex run test</code> records no Flow
+      coverage. When no Flow has any coverage, the commands warn that this is the likely cause instead of reporting 0%.</li>
+    <li><strong>Deployments don't record it.</strong> Not even ones that run Apex tests
+      (<code>sf project deploy start --test-level RunSpecifiedTests</code>), and not check-only deployments
+      (<code>sf project deploy validate</code>).</li>
+    <li><strong>Or read it from the deployment.</strong> A deployment's result does include coverage for every active Flow. Save it
+      with <code>sf project deploy start --json &gt; deploy.json</code> and pass it to <code>gate</code> or <code>transform</code>
+      with <code>--deploy-result</code>, with no org login. It counts only that deployment's tests, and doesn't say which test ran
+      each Flow.</li>
+  </ul>
+
+  <h2 id="deleted">Why coverage disappears</h2>
+  <p>Saving changes to a Flow version deletes its coverage, so run the tests again after editing a Flow. Salesforce keeps no
+    history of it. <code>sf flowcov snapshot</code> keeps that history in your repository as a
+    <a href="https://github.com/mcarvin8/sf-flow-coverage/blob/main/docs/ledger.md">ledger</a> of JSON files, and
+    <code>history</code> alerts when coverage is lost. <a href="../ci/#snapshot">Set it up in CI</a>.</p>
+
+  <h2 id="apex-only">Only Apex tests count</h2>
+  <p>Flow Builder tests and Flow Test Mode don't count toward the requirement, so <code>scaffold</code> generates Apex tests, not
+    Flow test metadata. Apex can't run a Flow with screens, so for screen Flows <code>scaffold</code> writes a manual test plan
+    instead. See <a href="https://github.com/mcarvin8/sf-flow-coverage/blob/main/docs/scaffold.md">how <code>scaffold</code> builds
+    tests</a>.</p>
+
+  <footer>
+    <p><a href="../">sf-flow-coverage</a> &middot;
+      <a href="https://github.com/mcarvin8/sf-flow-coverage">GitHub</a> &middot;
+      <a href="https://www.npmjs.com/package/sf-flow-coverage">npm</a> &middot;
+      <a href="https://github.com/mcarvin8/sf-flow-coverage/issues">Issues</a></p>
+  </footer>
+</main>
+</body>
+</html>
