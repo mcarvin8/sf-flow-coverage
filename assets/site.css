@@ -82,3 +82,14 @@
   ol.steps li { margin: 4px 0; }
   .features.two { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
   .prose p, .prose li { max-width: 760px; }
+
+  /* --- VS Code page --- */
+  .ext-title { display: flex; align-items: center; gap: 14px; }
+  .ext-title h1 { margin: 0; }
+  .shot { margin: 16px 0 24px; }
+  .shot img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; }
+  .shot figcaption { color: var(--text-2); font-size: 13px; margin-top: 6px; }
+  .split { display: grid; grid-template-columns: 260px 1fr; gap: 28px; align-items: start; }
+  .shot.narrow { margin: 0; }
+  table.marks { width: auto; font-size: 14px; }
+  @media (max-width: 640px) { .split { grid-template-columns: 1fr; } .shot.narrow img { max-width: 260px; } .hero h1 { font-size: 30px; } .ext-title img { width: 44px; height: 44px; } }

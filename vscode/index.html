@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VS Code extension · sf-flow-coverage</title>
+<meta name="description" content="SF Flow Coverage for VS Code shows which Salesforce Flows each Apex test method runs, above the test, with the Flow's diagram beside it marking each element as run by this test, by other tests, or by none.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="sf-flow-coverage">
+<meta property="og:title" content="SF Flow Coverage for VS Code">
+<meta property="og:description" content="See which Salesforce Flows each Apex test runs, right above the test you're writing.">
+<meta property="og:url" content="https://mcarvin8.github.io/sf-flow-coverage/vscode/">
+<meta property="og:image" content="https://mcarvin8.github.io/sf-flow-coverage/assets/vscode/overview.png">
+<meta property="og:image:alt" content="A test class with labels above each test method, a Flow's diagram beside it, and the Flow Coverage sidebar">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://mcarvin8.github.io/sf-flow-coverage/vscode/">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<nav class="top"><a class="brand" href="../">sf-flow-coverage</a><a href="../coverage/">How coverage works</a><a href="../ci/">CI setup</a><a href="./" aria-current="page">VS Code</a><a href="https://github.com/mcarvin8/sf-flow-coverage#cli-command-reference">Commands</a><a href="https://github.com/mcarvin8/sf-flow-coverage">GitHub</a></nav>
+<main>
+  <section class="hero">
+    <div class="ext-title">
+      <img src="../assets/vscode/icon.png" alt="" width="56" height="56">
+      <h1>SF Flow Coverage for VS Code</h1>
+    </div>
+    <p class="tagline">See which Salesforce Flows each Apex test runs, right above the test you're writing.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://marketplace.visualstudio.com/items?itemName=mcarvin8.sf-flow-coverage-vscode">Install from the Marketplace</a>
+      <a class="btn" href="https://github.com/mcarvin8/sf-flow-coverage-vscode">GitHub</a>
+      <a class="btn" href="https://github.com/mcarvin8/sf-flow-coverage-vscode/releases">Download a .vsix</a>
+    </div>
+  </section>
+
+  <figure class="shot">
+    <img src="../assets/vscode/overview.png" width="2400" height="1110"
+      alt="A test class with labels above each test method, a Flow's diagram beside it, and the Flow Coverage sidebar">
+    <figcaption>Labels above each test method, the Flow's diagram as that test sees it, and the Flow Coverage sidebar.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <p>Salesforce records which Flow elements each Apex test method reached. The extension shows it where you write tests, so you can
+      see which decision outcome or fault path still needs a test without leaving the editor. It reads the same coverage as
+      <code>sf flowcov readiness</code>, so the numbers match the CLI.</p>
+  </div>
+
+  <h2 id="labels">Above each test</h2>
+  <div class="prose">
+    <p>Open an Apex test class. Above the class, a label names the org and how many of its test methods run Flows. Above each test
+      method, a label names each Flow it runs and how many of its elements, for example
+      <code>Account_Flow: 4 of 9 elements</code>.</p>
+  </div>
+  <figure class="shot">
+    <img src="../assets/vscode/test-labels.png" width="1300" height="560" alt="Labels above an Apex test class and each of its test methods">
+  </figure>
+  <p>Click a Flow's label to open its diagram beside the test:</p>
+  <div class="scroll"><table class="marks">
+    <tr><th>Mark</th><th>Meaning</th></tr>
+    <tr><td>✅</td><td>This test runs the element.</td></tr>
+    <tr><td>🔷</td><td>Only other tests run it.</td></tr>
+    <tr><td>❌</td><td>No test runs it.</td></tr>
+  </table></div>
+
+  <h2 id="sidebar">The sidebar</h2>
+  <div class="split">
+    <figure class="shot narrow">
+      <img src="../assets/vscode/sidebar.png" width="375" height="960"
+        alt="The Flow Coverage sidebar with readiness, the open test's methods, the org's Flows, and drift from source">
+    </figure>
+    <div class="prose">
+      <p>Click <strong>Flow Coverage</strong> in the activity bar.</p>
+      <ul>
+        <li><strong>Readiness</strong>: the org's Flow coverage as Salesforce calculates it for deploying Flows as active, against the
+          threshold, and how many more Flows need a test. <a href="../coverage/">How it's calculated</a>.</li>
+        <li><strong>Open test</strong>: each test method of the open class, with the Flows it runs and how many of their elements.
+          Click a Flow for its diagram as that test sees it.</li>
+        <li><strong>The org's Flows</strong>, grouped as no test, partly covered, fully covered, and screen Flows, which no Apex test
+          can run. Click a Flow for its diagram with every test's coverage.</li>
+        <li><strong>Drift from source</strong>: Flows whose active version in the org differs from the project's file, as
+          <code>sf flowcov drift</code> reports them. <strong>Take snapshot</strong> saves a new snapshot to the
+          <a href="https://github.com/mcarvin8/sf-flow-coverage/blob/main/docs/ledger.md">Flow ledger</a> and compares again.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2 id="run">Run tests with coverage</h2>
+  <div class="prose">
+    <p>Coverage is only as current as the last test run with code coverage, so run tests without leaving VS Code.
+      <strong>Run with coverage</strong>, beside the label above a test class, runs that class. <strong>Run local tests</strong> in
+      the sidebar runs every local test, as <code>sf apex run test --test-level RunLocalTests --code-coverage</code> does. A
+      notification shows progress with a <strong>Cancel</strong> button, and the labels, sidebar and status bar update when the run
+      ends. Running every local test asks first, and in production any run asks first.</p>
+  </div>
+  <figure class="shot">
+    <img src="../assets/vscode/run-tests.png" width="2380" height="1346" alt="A test class running from VS Code, with its progress and a Cancel button">
+  </figure>
+
+  <h2 id="more">Also in the editor</h2>
+  <div class="features">
+    <div class="feature"><h3>Scaffold a test</h3>
+      <p>For a Flow with no test, click <strong>+ Test</strong> in the sidebar to write a starter Apex test class, as
+        <code>sf flowcov scaffold --target-org</code> does, using the org's required fields, validation rules and lookup
+        filters.</p></div>
+    <div class="feature"><h3>Marks in Flow files</h3>
+      <p>Open a <code>.flow-meta.xml</code> file and each element's line gets a gutter mark: green when a test runs it, red when
+        none does. A summary above the file links to the diagram.</p></div>
+    <div class="feature"><h3>Status bar</h3>
+      <p>The org's Flow coverage, such as <code>Flows 82%</code>, or <code>Flows 60% / 75%</code> in a warning color when it's below
+        the threshold.</p></div>
+  </div>
+
+  <h2 id="install">Install</h2>
+  <p>Search for <strong>SF Flow Coverage</strong> in the Extensions view, or install from the
+    <a href="https://marketplace.visualstudio.com/items?itemName=mcarvin8.sf-flow-coverage-vscode">Marketplace</a>. It needs:</p>
+  <ul class="prose">
+    <li>A Salesforce DX project open in VS Code, signed in to an org with the Salesforce CLI, and a default org
+      (<code>sf config set target-org &lt;alias&gt;</code>) or the <code>sfFlowCoverage.targetOrg</code> setting. The
+      sf-flow-coverage plugin itself doesn't need to be installed.</li>
+    <li>Flow coverage in that org: run the tests with code coverage, or use <strong>Run with coverage</strong>. Deployments don't
+      record it.</li>
+  </ul>
+  <p>Every setting is in the <a href="https://github.com/mcarvin8/sf-flow-coverage-vscode#settings">extension's README</a>.</p>
+
+  <footer>
+    <p><a href="../">sf-flow-coverage</a> &middot;
+      <a href="https://marketplace.visualstudio.com/items?itemName=mcarvin8.sf-flow-coverage-vscode">Marketplace</a> &middot;
+      <a href="https://github.com/mcarvin8/sf-flow-coverage-vscode">GitHub</a> &middot;
+      <a href="https://github.com/mcarvin8/sf-flow-coverage-vscode/issues">Issues</a></p>
+  </footer>
+</main>
+</body>
+</html>
