@@ -8,6 +8,8 @@
 
 Flow test coverage for Salesforce: get your org ready to deploy Flows as active, keep every change covered, and keep the coverage history Salesforce deletes.
 
+**Website: <https://mcarvin8.github.io/sf-flow-coverage/>**: [how Flow coverage is calculated](https://mcarvin8.github.io/sf-flow-coverage/coverage/) and [CI setup](https://mcarvin8.github.io/sf-flow-coverage/ci/).
+
 Most production orgs deploy Flows as inactive and activate them by hand, because turning on **Deploy processes and flows as active** requires 75% Apex test coverage across every active autolaunched Flow and process, and few teams know how far they are from that bar. Once the setting is on, Salesforce only checks the org-wide total, so a single Flow with no tests can still go live.
 
 Salesforce also keeps no history. It deletes a Flow version's test coverage as soon as someone saves the Flow, and nothing tells you whether production runs the Flows that are in git.
