@@ -332,6 +332,7 @@
   "types": "./lib/index.d.ts",
   "type": "module",
   "author": "Matt Carvin",
+  "homepage": "https://mcarvin8.github.io/sf-flow-coverage/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mcarvin8/sf-flow-coverage.git"
