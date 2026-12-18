@@ -86,7 +86,7 @@ sf flowcov dashboard</code></pre>
     <tr><td><code>lcov</code></td><td><code>flow-coverage.info</code></td><td>Codecov, Coveralls, most lcov tools</td></tr>
   </table></div>
   <p>Salesforce's code coverage JSON has Apex only, so convert it with
-    <a href="https://github.com/mcarvin8/apex-code-coverage-transformer">apex-code-coverage-transformer</a> and give SonarQube
+    <a href="https://mcarvin8.github.io/apex-code-coverage-transformer/">apex-code-coverage-transformer</a> and give SonarQube
     both files:</p>
   <pre><code>sf apex run test --test-level RunLocalTests --code-coverage --result-format json --output-dir coverage --wait 60 --target-org ci-sandbox
 sf acc-transformer transform -j coverage/test-result-codecoverage.json -r coverage/apex-coverage-sonar.xml -f sonar
