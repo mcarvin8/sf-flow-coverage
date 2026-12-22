@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.1](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.18.0...v0.18.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **drift:** ignore default screen field styles in Flow fingerprints ([#116](https://github.com/mcarvin8/sf-flow-coverage/issues/116)) ([050d533](https://github.com/mcarvin8/sf-flow-coverage/commit/050d53345ced318f0090dfb68bf1d0ddf3126b7d))
+
 ## [0.18.0](https://github.com/mcarvin8/sf-flow-coverage/compare/v0.17.0...v0.18.0) (2026-12-13)
 
 
