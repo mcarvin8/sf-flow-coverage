@@ -120,6 +120,24 @@ function filterValue(value: unknown): string {
 /** Canvas positions, which moving an element changes without changing what the Flow does. */
 const LAYOUT_KEYS = new Set(['locationX', 'locationY']);
 
+/**
+ * Screen field styles the Tooling API reports for a field that sets none. Source files at older API
+ * versions, such as 62.0, can't hold `styleProperties` at all, so a field left at these values
+ * shows them only on the org's side.
+ */
+const DEFAULT_STYLE: Record<string, string> = { verticalAlignment: 'top', width: '12' };
+
+/** A screen field's `styleProperties` without the styles left at their defaults. */
+function withoutDefaultStyle(style: unknown): unknown {
+  const record = asRecord(style);
+  if (!record) return style;
+  return Object.fromEntries(
+    Object.entries(record).filter(
+      ([key, value]) => !(key in DEFAULT_STYLE) || filterValue(value) !== DEFAULT_STYLE[key],
+    ),
+  );
+}
+
 /** Flow-level values that mean the same as leaving the property out. */
 const DEFAULT_PROPERTIES: Record<string, string> = { environments: 'Default', runInMode: 'DefaultMode' };
 
@@ -141,7 +159,7 @@ function startBody(start: Rec): Rec {
  * - keys sorted, and every nested value a list, since XML shows a one-item list as the item;
  * - values as strings with whitespace collapsed, numbers in their shortest form (5.0 is 5);
  * - null, empty, and false values left out, since each side omits some defaults the other shows;
- * - canvas positions left out;
+ * - canvas positions left out, and screen field styles left at their defaults;
  * - connectors to end elements left out: the JSON adds `ends` elements (END_ELEMENT_1) and
  *   connects to them where the XML has no connector.
  */
@@ -157,7 +175,7 @@ function canonical(value: unknown, ends: ReadonlySet<string>): unknown {
     const out: Rec = {};
     for (const key of Object.keys(record).sort()) {
       if (LAYOUT_KEYS.has(key)) continue;
-      const item = canonical(record[key], ends);
+      const item = canonical(key === 'styleProperties' ? withoutDefaultStyle(record[key]) : record[key], ends);
       if (item !== undefined) out[key] = Array.isArray(item) ? item : [item];
     }
     return Object.keys(out).length > 0 ? out : undefined;
