@@ -369,3 +369,84 @@ describe('fingerprints of element content', () => {
     ).toEqual([]);
   });
 });
+
+describe('fingerprints of screen fields', () => {
+  /** A screen Flow saved at API 62.0, which can't hold styleProperties. */
+  const SCREEN_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>62.0</apiVersion>
+    <label>Intake</label>
+    <processType>Flow</processType>
+    <screens>
+        <name>Details</name>
+        <label>Details</label>
+        <fields>
+            <name>Company</name>
+            <dataType>String</dataType>
+            <fieldText>Company</fieldText>
+            <fieldType>InputField</fieldType>
+            <isRequired>true</isRequired>
+        </fields>
+    </screens>
+    <status>Active</status>
+</Flow>
+`;
+
+  const value = (stringValue: string) => ({ stringValue, numberValue: null, booleanValue: null });
+
+  /** The same version from the Tooling API, which adds the field's default styles. */
+  const screenMetadata = (style: Record<string, unknown>) => ({
+    apiVersion: 62,
+    label: 'Intake',
+    processType: 'Flow',
+    screens: [
+      {
+        name: 'Details',
+        label: 'Details',
+        fields: [
+          {
+            name: 'Company',
+            dataType: 'String',
+            fieldText: 'Company',
+            fieldType: 'InputField',
+            isRequired: true,
+            styleProperties: { styleSettings: null, ...style },
+          },
+        ],
+      },
+    ],
+    status: 'Active',
+  });
+
+  const differences = (xml: string, style: Record<string, unknown>) =>
+    compareFingerprints(fingerprintFromXml(xml), fingerprintFromMetadata(screenMetadata(style)));
+
+  it('matches a field whose styles the org reports only as their defaults', () => {
+    expect(differences(SCREEN_XML, { verticalAlignment: value('top'), width: value('12') })).toEqual([]);
+  });
+
+  it('matches a field whose source writes the default styles out', () => {
+    const xml = SCREEN_XML.replace(
+      '</isRequired>',
+      `</isRequired>
+            <styleProperties>
+                <verticalAlignment>
+                    <stringValue>top</stringValue>
+                </verticalAlignment>
+                <width>
+                    <stringValue>12</stringValue>
+                </width>
+            </styleProperties>`,
+    );
+    expect(differences(xml, { verticalAlignment: value('top'), width: value('12') })).toEqual([]);
+  });
+
+  it('names a field whose styles changed from the defaults', () => {
+    expect(differences(SCREEN_XML, { verticalAlignment: value('top'), width: value('6') })).toEqual([
+      'changed: screens:Details',
+    ]);
+    expect(differences(SCREEN_XML, { verticalAlignment: value('bottom'), width: value('12') })).toEqual([
+      'changed: screens:Details',
+    ]);
+  });
+});
